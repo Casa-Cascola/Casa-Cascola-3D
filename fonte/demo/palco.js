@@ -160,6 +160,18 @@ function montar(eu, grupo) {
     esconde(...nomes) { for (const n of nomes) ctx.pega(n).visible = false; },
     // caixa (em coordenadas do mundo) que envolve um objeto
     caixa(nome) { const o = achar(nome); return o ? new THREE.Box3().setFromObject(o) : new THREE.Box3(new THREE.Vector3(), new THREE.Vector3()); },
+    // Grupo posicionado em `ponto` (coordenadas do mundo) que passa a ser o pai dos objetos `nomes`
+    // (nomes do cômodo ou objetos já criados). Object3D.attach troca o pai mantendo a posição no
+    // mundo; girar ou mover o grupo gira ou move os objetos em volta de `ponto`. Os objetos do
+    // cômodo voltam ao pai original ao fechar (pega).
+    pivo(nomes, ponto) {
+      const p = new THREE.Group();
+      p.position.set(...ponto);
+      raiz.add(p);
+      p.updateMatrixWorld(true);
+      for (const n of [].concat(nomes)) { const o = typeof n === 'string' ? ctx.pega(n) : n; o.updateMatrixWorld(true); p.attach(o); }
+      return p;
+    },
     materia: (idProduto, extra) => criarMateria(idProduto, extra),
   };
   scene.updateMatrixWorld(true);

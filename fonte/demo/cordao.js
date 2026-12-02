@@ -62,7 +62,11 @@ export const deslocar = (perfil, dl, da = 0) => perfil.map(([l, a]) => [l + dl, 
 //             em vez de deixar o cordão "cortado" como um tubo aberto
 //   variacao: quanto a largura e a altura variam ao longo do cordão (0,08 = 8 %), como na mão de quem aplica
 //   ondula:   ondinhas que o bico deixa no cordão fresco (0,05 = 5 %)
-export function criarCordao(caminho, perfil, material, { passo = 0.004, ladrilho = 0.05, pontas = null, variacao = 0, ondula = 0, semente = 1 } = {}) {
+//   uvMetrico: true (padrão): v é a distância em metros ao longo do perfil dividida por `ladrilho`,
+//             como u ao longo do caminho; a textura de relevo fica com a mesma escala nas duas
+//             direções. false: v vai de 0 a 1 de uma borda do perfil à outra (usado pela faixa da
+//             junta, cujo shader lê essa coordenada)
+export function criarCordao(caminho, perfil, material, { passo = 0.004, ladrilho = 0.05, pontas = null, variacao = 0, ondula = 0, semente = 1, uvMetrico = true } = {}) {
   const N = Math.min(1400, Math.max(2, Math.ceil(caminho.comprimento / passo))) + 1, M = perfil.length;
   const pos = new Float32Array(N * M * 3), uv = new Float32Array(N * M * 2), idx = [];
   const q = {};
@@ -71,6 +75,10 @@ export function criarCordao(caminho, perfil, material, { passo = 0.004, ladrilho
   const rnd = () => ((sem = (sem * 233280 + 49297) % 2147483647) / 2147483647) * Math.PI * 2;
   const f1 = rnd(), f2 = rnd(), f3 = rnd(), f4 = rnd();
   const L = caminho.comprimento;
+  // coordenada v de cada ponto do perfil (comprimento acumulado do perfil, ou fração do índice)
+  const vPerfil = [0];
+  for (let j = 1; j < M; j++) vPerfil.push(vPerfil[j - 1] + Math.hypot(perfil[j][0] - perfil[j - 1][0], perfil[j][1] - perfil[j - 1][1]));
+  for (let j = 0; j < M; j++) vPerfil[j] = uvMetrico ? vPerfil[j] / ladrilho : j / (M - 1);
   // fator de largura (x) e de altura (y) em cada ponto do cordão
   const fator = (s) => {
     const d = s * L, fim = Math.min(1, d / 0.006, (L - d) / 0.006);     // nas pontas o cordão não varia
@@ -89,7 +97,7 @@ export function criarCordao(caminho, perfil, material, { passo = 0.004, ladrilho
       pos[k + 1] = q.p.y + q.b.y * lx + q.n.y * ly;
       pos[k + 2] = q.p.z + q.b.z * lx + q.n.z * ly;
       uv[(i * M + j) * 2] = (s * L) / ladrilho;
-      uv[(i * M + j) * 2 + 1] = j / (M - 1);
+      uv[(i * M + j) * 2 + 1] = vPerfil[j];
     }
     if (i < N - 1) for (let j = 0; j < M - 1; j++) {
       const a = i * M + j, b = a + 1, c = a + M, d = c + 1;
@@ -169,7 +177,7 @@ export function faixaDaJunta(caminho, { lado = 0.022, alto = 0.018, folga = 0.00
         #include <colorspace_fragment>
       }`,
   });
-  const malha = criarCordao(caminho, perfil, mat, { ladrilho: 1 });
+  const malha = criarCordao(caminho, perfil, mat, { ladrilho: 1, uvMetrico: false });
   malha.castShadow = malha.receiveShadow = false;
   malha.renderOrder = 3;
   malha.userData.mostrar(0, 1);
@@ -180,5 +188,42 @@ export function faixaDaJunta(caminho, { lado = 0.022, alto = 0.018, folga = 0.00
     malha.visible = forca > 0.002 && frente > 0;
   };
   malha.userData.ajustar(0, 0, 0);
+  return malha;
+}
+
+// Camada espalhada: um retângulo de cola (no plano XY, de frente para Z) que aparece por faixas,
+// conforme a ferramenta passa. Cada faixa vai de x0 a x1 e cresce de y0 (onde a ferramenta começa)
+// até y1 (onde termina; pode ser menor que y0). A borda da frente fica irregular, como cola de verdade.
+//   malha.userData.progresso(i, k): quanto da faixa i já foi espalhado (0 a 1)
+export function criarCamada(x0, x1, y0, y1, material, faixas, { z = 0 } = {}) {
+  const geo = new THREE.PlaneGeometry(x1 - x0, y1 - y0, 1, 1);
+  geo.translate((x0 + x1) / 2, (y0 + y1) / 2, z);
+  const n = faixas.length;
+  const uF = { value: faixas.map((f) => new THREE.Vector4(f.x0, f.x1, f.y0, f.y1)) }, uP = { value: new Array(n).fill(0) };
+  const anterior = material.onBeforeCompile;
+  material.onBeforeCompile = (sh, r) => {
+    anterior?.call(material, sh, r);
+    sh.uniforms.uFaixa = uF; sh.uniforms.uProg = uP;
+    sh.vertexShader = 'varying vec2 vCamada;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCamada = position.xy;');
+    sh.fragmentShader = `uniform vec4 uFaixa[${n}]; uniform float uProg[${n}]; varying vec2 vCamada;
+float ruidoCamada(float x) { return sin(x * 310.0) * 0.5 + sin(x * 137.0 + 1.3) * 0.35 + sin(x * 73.0 + 2.1) * 0.25; }
+` + sh.fragmentShader.replace('void main() {', `void main() {
+  float coberta = 0.0;
+  for (int i = 0; i < ${n}; i++) {
+    vec4 f = uFaixa[i];
+    float p = uProg[i];
+    float dir = f.w >= f.z ? 1.0 : -1.0;
+    float dentroX = step(f.x, vCamada.x) * step(vCamada.x, f.y);
+    float frente = (f.w - f.z) * p * dir + ruidoCamada(vCamada.x) * 0.0035 * step(0.001, p) * step(p, 0.999);
+    float t = (vCamada.y - f.z) * dir;
+    coberta = max(coberta, dentroX * step(-0.0005, t) * step(t, frente) * step(0.0005, p));
+  }
+  if (coberta < 0.5) discard;
+`);
+  };
+  material.customProgramCacheKey = () => 'camada-' + n;
+  const malha = new THREE.Mesh(geo, material);
+  malha.receiveShadow = true;
+  malha.userData.progresso = (i, k) => { uP.value[i] = k; };
   return malha;
 }

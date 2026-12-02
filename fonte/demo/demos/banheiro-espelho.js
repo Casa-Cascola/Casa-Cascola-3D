@@ -56,36 +56,35 @@ export default {
   comodo: "banheiro",
   titulo: "Espelho",
   // Câmeras: `camera` é a posição e `alvo` o ponto para onde ela olha (centro do giro da órbita).
-  // Na tela larga, cena.js desloca a imagem da demonstração para a direita (setViewOffset); os
-  // alvos ficam à direita (+x) do centro do espelho para compensar esse deslocamento. `retrato`:
-  // variante usada com a tela em pé (tomadaDe, em palco.js), com o alvo no centro do espelho e a
-  // câmera mais afastada. Com o espelho fora da parede (frente do vidro em z = -3,419), os alvos
-  // têm z maior que esse, ficando na frente da peça.
+  // cena.js desloca a imagem para fora de trás do painel e do Zeca (para cima ou para a direita,
+  // conforme a área livre maior). `retrato`: variante usada com a tela em pé (tomadaDe, em
+  // palco.js), com a câmera mais afastada. Com o espelho fora da parede (frente do vidro em
+  // z = -3,419), os alvos têm z maior que esse, ficando na frente da peça.
   tomadas: {
     geral: { camera: [3.25, 4.75, -2.42], alvo: [3.05, 4.72, -3.8] },
     perto: {
       camera: [3.3, 4.8, -2.72],
-      alvo: [3.2, 4.76, -3.8],
+      alvo: [3.05, 4.76, -3.8],
       retrato: { camera: [3.2, 4.8, -2.62], alvo: [3.05, 4.7, -3.8] },
     },
     fora: {
       camera: [3.55, 4.98, -2.3],
-      alvo: [3.2, 4.76, -3.35],
+      alvo: [3.05, 4.76, -3.35],
       retrato: { camera: [3.4, 4.98, -2.2], alvo: [3.05, 4.7, -3.35] },
     },
     verso: {
       camera: [3.7, 5.1, -2.3],
-      alvo: [3.16, 4.9, -3.38],
+      alvo: [3.05, 4.9, -3.38],
       retrato: { camera: [3.4, 4.95, -2.25], alvo: [3.05, 4.8, -3.38] },
     },
     volta: {
       camera: [3.32, 4.82, -2.55],
-      alvo: [3.18, 4.77, -3.38],
+      alvo: [3.05, 4.77, -3.38],
       retrato: { camera: [3.2, 4.82, -2.45], alvo: [3.05, 4.72, -3.38] },
     },
     fita: {
       camera: [3.36, 5.05, -2.85],
-      alvo: [3.17, 5.0, -3.8],
+      alvo: [3.05, 5.0, -3.8],
       retrato: { camera: [3.18, 5.05, -2.75], alvo: [3.05, 4.95, -3.8] },
     },
   },

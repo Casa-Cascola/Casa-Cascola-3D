@@ -18,11 +18,55 @@ export const MATERIA = {
       { cor: '#eff3f6', rug: 0.16, verniz: 0.7 },    // formou película
       { cor: '#e9eef1', rug: 0.24, verniz: 0.5 },    // borracha branca, acetinada (amostra da placa)
     ],
-    relevo: { tipo: 'liso', forca: 0.08 },
+    relevo: { tipo: 'liso', forca: 0.22 },
     borda: 0.16,
     comoCura: 'Silicone de cura acética: durante a aplicação, tem odor característico de vinagre.',
     cura: [['5–10 min', 'forma a película'], ['2–3 mm a cada 24 h', 'tempo de cura'], ['24–72 h', 'cura total']],
     fonte: { nome: 'Ficha técnica Cascola Banheiro e Cozinha', url: caminhoFicha(FICHAS['silicone-banheiro-cozinha']) },
+  },
+  // Cola de Contato Extraforte (ficha "Cascola Extra Sem Toluol"): líquido viscoso amarelado.
+  // Espalhada (filme), escurece a superfície e brilha molhada; seca, fica acetinada (ponto de colagem).
+  'contato-extraforte': {
+    estados: [
+      { cor: '#d6b264', rug: 0.04, verniz: 1, opac: 0.84 },    // líquido viscoso amarelado, translúcido
+      { cor: '#cfad6a', rug: 0.3, verniz: 0.45, opac: 0.86 },  // perdendo o solvente
+      { cor: '#c8aa72', rug: 0.55, verniz: 0.1, opac: 0.88 },  // seco ao toque: âmbar, sem brilho de molhado
+    ],
+    relevo: { tipo: 'liso', forca: 0.14 },
+    borda: 0.12,
+    filme: { escurece: 0.8, tinta: 0.38, opacMolhado: 0.88, opacSeco: 0.66 },
+    comoCura: 'Adesivo de contato à base de policloropreno e solventes orgânicos: aplicado nas duas partes, seca de 5 a 10 minutos antes de unir.',
+    cura: [['10 min', 'secagem da demão na fita de borda'], ['60 min', 'tempo em aberto'], ['24 h', 'para acabamento ou esforço']],
+    fonte: { nome: 'Ficha técnica Cascola Extra Sem Toluol', url: caminhoFicha(FICHAS['contato-extraforte']) },
+  },
+  // Cola Madeira (PVAc em dispersão aquosa): sai amarela e o filme seco continua amarelado.
+  // A cor fresca é um pouco mais saturada que a amostra da placa (#fbe88b): com a luz forte, o
+  // amarelo claro desbota.
+  'cola-madeira': {
+    estados: [
+      { cor: '#e8c752', rug: 0.06, verniz: 1, opac: 1 },        // líquido amarelo e viscoso
+      { cor: '#e4c24e', rug: 0.16, verniz: 0.75, opac: 0.95 },  // secando
+      { cor: '#dfbc48', rug: 0.3, verniz: 0.45, opac: 0.88 },   // seca: filme amarelo
+    ],
+    relevo: { tipo: 'liso', forca: 0.1 },
+    borda: 0.1,
+    filme: { escurece: 0.92, tinta: 0.72, opacMolhado: 0.9, opacSeco: 0.7, relevo: 0.3 },
+    comoCura: 'Adesivo PVAc em dispersão aquosa: junte as partes em até 5 minutos e mantenha prensado até a secagem completa.',
+    cura: [['até 5 min', 'entre montar e prensar'], ['prensado', 'até a secagem completa'], ['24 h', 'antes de esforço mecânico']],
+    fonte: { nome: 'Ficha técnica Cascola Cascorez Cola Madeira', url: caminhoFicha(FICHAS['cola-madeira']) },
+  },
+  // PL600: pasta bege e homogênea (ficha). Curada, a amostra da placa Henkel mede #c0b398.
+  pl600: {
+    estados: [
+      { cor: '#d8c8a3', rug: 0.22, verniz: 0.6 },    // pasta bege, acetinada
+      { cor: '#cdbd9b', rug: 0.42, verniz: 0.25 },   // começou a endurecer
+      { cor: '#c0b398', rug: 0.6, verniz: 0.08 },    // curada (amostra da placa)
+    ],
+    relevo: { tipo: 'estria', forca: 0.55 },
+    borda: 0.06,
+    comoCura: 'Adesivo de montagem à base de borrachas sintéticas e solventes orgânicos: dá para ajustar a peça por até 5 minutos; depois ele começa a endurecer.',
+    cura: [['5 min', 'tempo máximo para ajustar'], ['24 h', 'resistência de 50 a 70 kgf/cm²'], ['24–72 h', 'cura total']],
+    fonte: { nome: 'Ficha técnica Cascola PL600', url: caminhoFicha(FICHAS.pl600) },
   },
   // PL700: pasta incolor; depois de curado, filme transparente e flexível (ficha técnica).
   // opac < 1 liga a transparência do material (criarMateria); a opacidade cai na cura.
@@ -34,7 +78,7 @@ export const MATERIA = {
       { cor: '#e8f1f4', rug: 0.05, verniz: 1, opac: 0.34 },   // formou película
       { cor: '#e8f1f4', rug: 0.08, verniz: 0.9, opac: 0.30 },  // curado: continua transparente
     ],
-    relevo: { tipo: 'liso', forca: 0.05 },
+    relevo: { tipo: 'liso', forca: 0.18 },
     borda: 0.6,   // contorno mais marcado, para o cordão não sumir
     comoCura: 'Polímero modificado por silano. Depois de curado, fica transparente e flexível.',
     cura: [['10 min', 'para ajustar a peça'], ['10–20 min', 'forma a película'], ['24–72 h', 'cura total']],
@@ -61,7 +105,7 @@ export function criarMateria(id, { sobre = null, ...extra } = {}) {
   const mat = new THREE.MeshPhysicalMaterial({ transparent: temOpac, side: THREE.DoubleSide, ...extra });
   if (temOpac) mat.depthWrite = !sobre;      // filme fino não esconde o que está embaixo
   const rel = sobre ? { tipo: 'pincel', forca: m.filme?.relevo ?? 0.85 } : m.relevo;   // as marcas do pincel (ou da espátula) na camada
-  if (rel) { mat.normalMap = relevo(rel.tipo); mat.normalScale.setScalar(rel.forca); }
+  if (rel) { mat.normalMap = relevo(rel.tipo); mat.normalScale.setScalar(rel.forca); mat.roughnessMap = rugosidadeDe(rel.tipo); }
   if (!sobre && m.borda) bordaTranslucida(mat, m.borda, temOpac);
   const a = new THREE.Color(), b = new THREE.Color();
   const estado = (k) => {
@@ -94,15 +138,24 @@ function bordaTranslucida(mat, forca, gel) {
 }
 
 // ---------------------------------------------------------------- textura de relevo
-// Mapa de normais pequeno, feito em canvas (sem arquivo): 'grao' fino, 'pasta' (massa
-// amassada) ou 'pincel' (riscos no sentido do comprimento).
+// Mapa de normais (e de rugosidade) feito em canvas, sem arquivo, a partir de um campo de alturas
+// de 256 x 256 que repete nas bordas:
+//   'grao'    grão fino (MDF, lixa)
+//   'liso'    ondas largas de pasta alisada, com microbolhas de ar
+//   'estria'  estrias do bico ao longo do cordão (eixo u), com microbolhas
+//   'pasta'   massa amassada
+//   'pincel'  riscos das cerdas ao longo de u (camada espalhada)
+// Microbolhas: covinhas circulares rasas (raio de 0,3 a 1,4 mm com o ladrilho de 5 cm), sorteadas com
+// semente fixa. O mapa de rugosidade
+// (canal verde, como o three.js lê) varia de 0,78 a 1: o fundo das covinhas e os vales ficam mais
+// lisos (brilham mais), o que separa a textura de um plástico uniforme.
 const feitos = {};
-export function relevo(tipo) {
+function campo(tipo) {
   if (feitos[tipo]) return feitos[tipo];
-  const N = 128, alt = new Float32Array(N * N);
+  const N = 256, alt = new Float32Array(N * N);
   let semente = 12345 + tipo.length * 7919;
   const rnd = () => ((semente = (semente * 1664525 + 1013904223) >>> 0) / 4294967296);
-  // ruído em grade, repetível nas bordas, somado em oitavas
+  // ruído em grade (valor interpolado), repetível nas bordas; celX/celY = tamanho da célula em pixels
   const camada = (celX, celY, peso) => {
     const gx = Math.max(1, Math.round(N / celX)), gy = Math.max(1, Math.round(N / celY));
     const g = Float32Array.from({ length: gx * gy }, rnd);
@@ -113,20 +166,58 @@ export function relevo(tipo) {
       alt[y * N + x] += peso * ((v(x0, y0) * (1 - tx) + v(x0 + 1, y0) * tx) * (1 - ty) + (v(x0, y0 + 1) * (1 - tx) + v(x0 + 1, y0 + 1) * tx) * ty);
     }
   };
-  if (tipo === 'grao') { camada(3, 3, 1); camada(8, 8, 0.6); }
-  else if (tipo === 'liso') { camada(40, 18, 1); camada(16, 7, 0.4); }                  // ondas largas e suaves, de pasta alisada
-  else if (tipo === 'estria') { camada(128, 11, 1.4); camada(64, 5, 0.7); camada(9, 128, 0.35); }   // estrias do bico ao longo do cordão
-  else if (tipo === 'pasta') { camada(22, 22, 1.6); camada(9, 9, 0.9); camada(3, 3, 0.35); }
-  else { camada(64, 2.2, 1.4); camada(128, 5, 0.9); camada(20, 1.5, 0.5); }   // 'pincel': riscos ao longo de u
-  const tela = document.createElement('canvas'); tela.width = tela.height = N;
-  const cx = tela.getContext('2d'), img = cx.createImageData(N, N);
+  // covinhas: `n` círculos de raio entre r0 e r1 pixels, profundidade `fundo` (perfil parabólico)
+  const covas = new Float32Array(N * N);
+  const bolhas = (n, r0, r1, fundo) => {
+    for (let k = 0; k < n; k++) {
+      const cx = rnd() * N, cy = rnd() * N, r = r0 + (r1 - r0) * rnd();
+      for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy++) for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
+        const d2 = (dx * dx + dy * dy) / (r * r);
+        if (d2 >= 1) continue;
+        const i = ((Math.floor(cy + dy) % N + N) % N) * N + ((Math.floor(cx + dx) % N + N) % N);
+        const f = fundo * (1 - d2);
+        alt[i] -= f; covas[i] = Math.max(covas[i], 1 - d2);
+      }
+    }
+  };
+  if (tipo === 'grao') { camada(6, 6, 1); camada(16, 16, 0.6); camada(2, 2, 0.35); }
+  else if (tipo === 'liso') { camada(80, 36, 1); camada(32, 14, 0.4); camada(6, 6, 0.04); bolhas(14, 3, 7, 0.5); bolhas(30, 1.5, 3, 0.3); }
+  else if (tipo === 'estria') { camada(256, 22, 1.4); camada(128, 10, 0.7); camada(18, 256, 0.35); camada(4, 4, 0.05); bolhas(10, 3, 6, 0.5); bolhas(20, 1.5, 3, 0.3); }
+  else if (tipo === 'pasta') { camada(44, 44, 1.6); camada(18, 18, 0.9); camada(6, 6, 0.35); bolhas(16, 3, 7, 0.55); }
+  else { camada(128, 4.4, 1.4); camada(256, 10, 0.9); camada(40, 3, 0.5); camada(3, 3, 0.06); }   // 'pincel'
+  return (feitos[tipo] = { N, alt, covas });
+}
+function tela(N) { const c = document.createElement('canvas'); c.width = c.height = N; return c; }
+function textura(c) {
+  const tx = new THREE.CanvasTexture(c);
+  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  tx.anisotropy = 4;
+  return tx;
+}
+const normais = {}, rugosidades = {};
+// Mapa de normais: derivada central do campo de alturas, codificada em RGB (0,5 = plano).
+export function relevo(tipo) {
+  if (normais[tipo]) return normais[tipo];
+  const { N, alt } = campo(tipo), c = tela(N), cx = c.getContext('2d'), img = cx.createImageData(N, N);
   const h = (x, y) => alt[((y + N) % N) * N + ((x + N) % N)];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const dx = (h(x + 1, y) - h(x - 1, y)) * 2.2, dy = (h(x, y + 1) - h(x, y - 1)) * 2.2, l = Math.hypot(dx, dy, 1), k = (y * N + x) * 4;
     img.data[k] = (-dx / l * 0.5 + 0.5) * 255; img.data[k + 1] = (dy / l * 0.5 + 0.5) * 255; img.data[k + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[k + 3] = 255;
   }
   cx.putImageData(img, 0, 0);
-  const tx = new THREE.CanvasTexture(tela);
-  tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
-  return (feitos[tipo] = tx);
+  return (normais[tipo] = textura(c));
+}
+// Mapa de rugosidade do mesmo campo: multiplica a rugosidade do material (0,78 a 1).
+export function rugosidadeDe(tipo) {
+  if (rugosidades[tipo]) return rugosidades[tipo];
+  const { N, alt, covas } = campo(tipo), c = tela(N), cx = c.getContext('2d'), img = cx.createImageData(N, N);
+  let min = Infinity, max = -Infinity;
+  for (const v of alt) { if (v < min) min = v; if (v > max) max = v; }
+  for (let i = 0; i < N * N; i++) {
+    const alto = (alt[i] - min) / (max - min || 1);
+    const v = 255 * Math.min(1, 0.8 + 0.2 * alto - 0.12 * covas[i]);
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+  }
+  cx.putImageData(img, 0, 0);
+  return (rugosidades[tipo] = textura(c));
 }

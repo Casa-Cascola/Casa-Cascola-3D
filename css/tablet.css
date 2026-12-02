@@ -51,3 +51,7 @@
     bottom: 3.5rem;
   }
 }
+
+/* demonstração: Zeca e painel um pouco menores que no notebook */
+.demo { --zeca: 11.8rem; }
+.demo__painel { width: min(36rem, calc(100% - 2rem)); }

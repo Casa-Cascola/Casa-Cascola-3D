@@ -142,6 +142,16 @@ export function iniciarCena(canvas, { aoProgresso }) {
     aplicarDeslocamento(true);
   }
 
+  // União dos retângulos (na tela) do painel da demonstração e do Zeca, ou null se não estão à mostra.
+  const painelDemo = document.querySelector('.demo__painel'), zeca = document.querySelector('[data-zeca]');
+  function retanguloDoPainel() {
+    const p = painelDemo?.getBoundingClientRect();
+    if (!p || !p.width) return null;
+    const z = zeca?.getBoundingClientRect();
+    if (!z || !z.width) return p;
+    return { left: Math.min(p.left, z.left), right: Math.max(p.right, z.right), top: Math.min(p.top, z.top), bottom: Math.max(p.bottom, z.bottom) };
+  }
+
   // ---- deslocamento da imagem: a casa sai de trás do título e do menu aberto
   const desloc = { x: 0, y: 0 };
   const gaveta = document.querySelector('[data-gaveta]');
@@ -149,8 +159,18 @@ export function iniciarCena(canvas, { aoProgresso }) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const largo = w / h > 1.15 && w > 900;
     if (estado.modo === 'abertura') return largo ? { x: -0.16, y: 0.02 } : { x: 0, y: -0.07 };
-    // na demonstração, a imagem sai de trás do painel (à esquerda na tela larga, embaixo no celular)
-    if (estado.modo === 'demo') return largo ? { x: -Math.min(0.24, 250 / w), y: 0.02 } : { x: 0, y: 0.16 };
+    // Na demonstração, a imagem sai de trás do painel e do Zeca. O retângulo ocupado por eles é
+    // medido na tela; a cena é centrada na maior área livre: à direita dele (altura toda) ou acima
+    // dele (largura toda). x negativo leva a imagem para a direita; y positivo, para cima.
+    if (estado.modo === 'demo') {
+      const ocupado = retanguloDoPainel(), c = canvas.getBoundingClientRect();
+      if (ocupado) {
+        const direita = Math.max(0, c.right - ocupado.right) * h, acima = Math.max(0, ocupado.top - c.top) * w;
+        if (direita > acima) return { x: -Math.min(0.3, (ocupado.right - c.left) / w / 2), y: 0.01 };
+        return { x: 0, y: Math.min(0.3, (c.bottom - ocupado.top) / h / 2) };
+      }
+      return largo ? { x: -Math.min(0.24, 250 / w), y: 0.02 } : { x: 0, y: 0.16 };
+    }
     // menu aberto: a casa sai de trás dele, pelo tamanho que ele tem nesta tela (cada arquivo de
     // css/ põe o menu num lugar: do lado, ou embaixo no celular em pé)
     if (estado.menuAberto && gaveta) {

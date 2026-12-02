@@ -4,6 +4,7 @@
 // Convenção das ferramentas: a ponta que trabalha fica na origem e o cabo vai para +Y.
 import * as THREE from 'three';
 import { mistura, degrau } from './motor.js';
+import { relevo } from './materia.js';
 
 const mat = (cor, rug = 0.5, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: rug, metalness: metal, ...extra });
 const ACO = () => mat('#b9bcc0', 0.32, 0.9);
@@ -421,4 +422,201 @@ export function pontaPuxada(largura = 0.025, raio = 0.009) {
   geo.translate(0, raio, 0);
   const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: crepe(), color: '#f2e6bf', roughness: 0.9, side: THREE.DoubleSide }));
   return sombras(o);
+}
+
+// ---------------------------------------------------------------- trincha, rolete, sargento e lixa
+// Textura de madeira envernizada do cabo da trincha (veios no sentido do comprimento), feita em canvas.
+let madeiraCabo = null;
+function texturaMadeira() {
+  if (madeiraCabo) return madeiraCabo;
+  const W = 64, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'), img = x.createImageData(W, H);
+  let s = 77; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const fase = Array.from({ length: 6 }, rnd);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const u = i / W, v = j / H;
+    // veios: faixas ao longo de v, levemente onduladas
+    const w = u * 9 + 0.35 * Math.sin(v * 6.3 + fase[0] * 6) + 0.12 * Math.sin(v * 23 + fase[1] * 6);
+    const veio = Math.pow(0.5 + 0.5 * Math.sin(w * Math.PI * 2), 6);
+    const fino = 0.5 + 0.5 * Math.sin(u * 140 + Math.sin(v * 40) * 2);
+    const k = 1 - 0.28 * veio - 0.06 * fino + 0.05 * (rnd() - 0.5);
+    const p = (j * W + i) * 4;
+    img.data[p] = 205 * k; img.data[p + 1] = 146 * k; img.data[p + 2] = 84 * k; img.data[p + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  madeiraCabo = new THREE.CanvasTexture(c);
+  madeiraCabo.colorSpace = THREE.SRGBColorSpace;
+  madeiraCabo.wrapS = madeiraCabo.wrapT = THREE.RepeatWrapping;
+  return madeiraCabo;
+}
+
+// Trincha (pincel chato): cerdas fio a fio, virola de metal com frisos e cravos, cabo de madeira
+// envernizada com furo. As pontas das cerdas ficam na origem; o cabo vai para +Y; a largura é X.
+//   userData.dobrar(dx, dz): entorta as pontas (metros), como quando a trincha é pressionada e arrastada
+//   userData.abrir(k):       abre o leque das cerdas (0 a 1)
+//   userData.molhar(k, cor): quanto das cerdas está com cola (0 a 1) e a cor da cola
+export function pincel(largura = 0.025, { corCabo = null } = {}) {
+  const g = new THREE.Group();
+  const L = Math.min(0.048, 0.024 + largura * 0.8), E = Math.max(0.0075, largura * 0.36);   // comprimento das cerdas e espessura do feixe
+  // ---- cerdas: prismas finos, um por fio, num feixe retangular de cantos arredondados
+  let sem = 11; const rnd = () => ((sem = (sem * 16807) % 2147483647) / 2147483647);
+  const pos = [], cor = [], idx = [];
+  const passo = 0.00085, nx = Math.max(6, Math.round(largura / passo)), nz = Math.max(4, Math.round(E / passo));
+  const fio = (x, z, comp, r, abreX, juntaZ, tom) => {
+    const i0 = pos.length / 3, SEG = 5;
+    for (let k = 0; k <= SEG; k++) {
+      const t = k / SEG, y = L - comp * (1 - t) - (L - comp);  // da raiz (y = L) até a ponta
+      const yy = L - comp * t, rr = r * (1 - 0.55 * t);
+      const ox = x + abreX * t * t, oz = z * (1 - juntaZ * t);   // as pontas abrem nas laterais e afinam no meio (bisel)
+      for (let a = 0; a < 4; a++) {
+        const an = (a / 4) * Math.PI * 2 + 0.4;
+        pos.push(ox + Math.cos(an) * rr, yy, oz + Math.sin(an) * rr);
+        const claro = 0.86 + 0.14 * t;                           // pontas um pouco mais claras
+        cor.push(tom[0] * claro, tom[1] * claro, tom[2] * claro);
+      }
+      void y;
+    }
+    for (let k = 0; k < SEG; k++) for (let a = 0; a < 4; a++) {
+      const p0 = i0 + k * 4 + a, p1 = i0 + k * 4 + ((a + 1) % 4), q0 = p0 + 4, q1 = p1 + 4;
+      idx.push(p0, q0, p1, p1, q0, q1);
+    }
+  };
+  const base = [0.86, 0.77, 0.58];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const u = (i + 0.5) / nx - 0.5, w = (j + 0.5) / nz - 0.5;
+    if (Math.abs(u) > 0.42 && Math.abs(w) > 0.38 && rnd() < 0.7) continue;   // cantos arredondados
+    const x = u * largura + (rnd() - 0.5) * passo * 0.8, z = w * E + (rnd() - 0.5) * passo * 0.8;
+    // bisel: os fios do meio são os mais compridos
+    const comp = L * (0.86 + 0.14 * (1 - Math.abs(w) * 2)) - rnd() * 0.0025;
+    const t = rnd(), tom = [base[0] * (0.88 + 0.16 * t), base[1] * (0.86 + 0.16 * t), base[2] * (0.8 + 0.22 * t)];
+    fio(x, z, comp, 0.00052 + rnd() * 0.00008, u * largura * 0.08 + (rnd() - 0.5) * 0.0008, 0.35, tom);   // fios grossos o bastante para encostar uns nos outros
+  }
+  const gc = new THREE.BufferGeometry();
+  gc.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  gc.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+  gc.setIndex(idx);
+  gc.computeVertexNormals();
+  // miolo do feixe (por dentro dos fios, para não ver através)
+  const miolo = new THREE.BoxGeometry(largura * 0.92, L * 0.9, E * 0.72, 1, 6, 1);
+  miolo.translate(0, L * 0.52, 0);
+  const pm = miolo.attributes.position;
+  for (let i = 0; i < pm.count; i++) pm.setZ(i, pm.getZ(i) * (0.55 + 0.45 * Math.min(1, pm.getY(i) / L)));   // afina para a ponta
+  const corMiolo = new Float32Array(pm.count * 3).fill(0.62);
+  for (let i = 0; i < pm.count; i++) { corMiolo[i * 3] = 0.72; corMiolo[i * 3 + 1] = 0.62; corMiolo[i * 3 + 2] = 0.44; }
+  miolo.setAttribute('color', new THREE.BufferAttribute(corMiolo, 3));
+  // dobra e cola: no vertex shader as pontas se deslocam; no fragment a parte molhada fica da cor da cola e brilha
+  const u = { dobra: { value: new THREE.Vector3() }, abre: { value: 0 }, cola: { value: 0 }, corCola: { value: new THREE.Color('#e6cf98') }, L: { value: L } };
+  const cerdaMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
+  cerdaMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uDobra: u.dobra, uAbre: u.abre, uCola: u.cola, uCorCola: u.corCola, uL: u.L });
+    sh.vertexShader = 'uniform vec3 uDobra; uniform float uAbre; uniform float uL; varying float vAlturaCerda;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      float soltaCerda = clamp(1.0 - position.y / uL, 0.0, 1.0);
+      float curvaCerda = soltaCerda * soltaCerda;
+      transformed.x += uDobra.x * curvaCerda + position.x * uAbre * 0.9 * curvaCerda;
+      transformed.z += uDobra.z * curvaCerda;
+      transformed.y += uDobra.y * curvaCerda;
+      vAlturaCerda = position.y / uL;`);
+    sh.fragmentShader = 'uniform float uCola; uniform vec3 uCorCola; varying float vAlturaCerda;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float molhado = uCola * (1.0 - smoothstep(0.42, 0.62, vAlturaCerda));
+      diffuseColor.rgb = mix(diffuseColor.rgb, uCorCola * 0.92, molhado * 0.85);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, 0.12, molhado);`);
+  };
+  cerdaMat.customProgramCacheKey = () => 'cerdas-trincha';
+  const cerdas = new THREE.Mesh(gc, cerdaMat), mioloM = new THREE.Mesh(miolo, cerdaMat);
+  // ---- virola: chapa de metal em volta do feixe, com dois frisos e dois cravos de cada lado
+  const VH = 0.024, vw = largura / 2 + 0.0016, ve = E / 2 + 0.0018, r = Math.min(ve * 0.9, 0.0035);
+  const perfilVirola = new THREE.Shape();
+  perfilVirola.moveTo(-vw + r, -ve); perfilVirola.lineTo(vw - r, -ve); perfilVirola.quadraticCurveTo(vw, -ve, vw, -ve + r);
+  perfilVirola.lineTo(vw, ve - r); perfilVirola.quadraticCurveTo(vw, ve, vw - r, ve); perfilVirola.lineTo(-vw + r, ve);
+  perfilVirola.quadraticCurveTo(-vw, ve, -vw, ve - r); perfilVirola.lineTo(-vw, -ve + r); perfilVirola.quadraticCurveTo(-vw, -ve, -vw + r, -ve);
+  const virolaGeo = new THREE.ExtrudeGeometry(perfilVirola, { depth: VH, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0004, bevelSegments: 2, curveSegments: 6 });
+  virolaGeo.rotateX(-Math.PI / 2);   // o perfil fica no plano XZ e a altura vai para +Y
+  const pv = virolaGeo.attributes.position;
+  for (let i = 0; i < pv.count; i++) {
+    const y = pv.getY(i), k = 1 + 0.06 * Math.min(1, y / VH);   // abre um pouco para o lado do cabo
+    let fr = 1;
+    if (Math.abs(y - VH * 0.66) < 0.0011 || Math.abs(y - VH * 0.78) < 0.0011) fr = 0.965;   // frisos
+    pv.setX(i, pv.getX(i) * k * fr); pv.setZ(i, pv.getZ(i) * k * fr);
+  }
+  virolaGeo.computeVertexNormals();
+  const virola = new THREE.Mesh(virolaGeo, new THREE.MeshStandardMaterial({ color: '#c9ccd0', roughness: 0.28, metalness: 0.95 }));
+  virola.position.y = L - 0.004;
+  const cravo = new THREE.SphereGeometry(0.0011, 8, 6), cravoMat = new THREE.MeshStandardMaterial({ color: '#9da1a6', roughness: 0.35, metalness: 0.9 });
+  for (const sx of [-0.3, 0.3]) for (const sz of [-1, 1]) {
+    const c = new THREE.Mesh(cravo, cravoMat); c.scale.set(1, 1, 0.45);
+    c.position.set(sx * largura, L - 0.004 + VH * 0.4, sz * ve * 1.04); g.add(c);
+  }
+  // ---- cabo: perfil chato com pescoço, pá larga e ponta arredondada com furo
+  const y0 = L - 0.004 + VH - 0.004, hw0 = vw * 0.98, cab = new THREE.Shape();
+  const hwPa = Math.max(0.011, largura * 0.62), comp = 0.135;
+  cab.moveTo(-hw0, 0); cab.lineTo(hw0, 0);
+  cab.bezierCurveTo(hw0, 0.02, hwPa * 0.62, 0.025, hwPa * 0.66, 0.04);
+  cab.bezierCurveTo(hwPa * 0.72, 0.055, hwPa, 0.065, hwPa, 0.08);
+  cab.lineTo(hwPa, comp - hwPa);
+  cab.absarc(0, comp - hwPa, hwPa, 0, Math.PI, false);
+  cab.lineTo(-hwPa, 0.08);
+  cab.bezierCurveTo(-hwPa, 0.065, -hwPa * 0.72, 0.055, -hwPa * 0.66, 0.04);
+  cab.bezierCurveTo(-hwPa * 0.62, 0.025, -hw0, 0.02, -hw0, 0);
+  const furo = new THREE.Path(); furo.absarc(0, comp - hwPa, 0.0032, 0, Math.PI * 2, true); cab.holes.push(furo);
+  const espCabo = Math.max(0.0065, E * 0.95);
+  const caboGeo = new THREE.ExtrudeGeometry(cab, { depth: espCabo - 0.003, bevelEnabled: true, bevelThickness: 0.0015, bevelSize: 0.0016, bevelSegments: 3, curveSegments: 14 });
+  caboGeo.translate(0, 0, -(espCabo - 0.003) / 2);
+  // UV dos veios: u pela largura, v pelo comprimento
+  const pc = caboGeo.attributes.position, uvc = caboGeo.attributes.uv;
+  for (let i = 0; i < pc.count; i++) uvc.setXY(i, pc.getX(i) / 0.04 + 0.5 + pc.getZ(i) * 3, pc.getY(i) / 0.17);
+  const madeira = new THREE.MeshPhysicalMaterial({ map: texturaMadeira(), color: corCabo || '#ffffff', roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.18 });
+  const caboM = new THREE.Mesh(caboGeo, madeira); caboM.position.y = y0;
+  g.add(cerdas, mioloM, virola, caboM);
+  g.userData.cerdas = cerdas;
+  g.userData.dobrar = (dx, dz, dy = 0) => u.dobra.value.set(dx, dy, dz);
+  g.userData.abrir = (k) => { u.abre.value = k; };
+  g.userData.molhar = (k, c) => { u.cola.value = k; if (c) u.corCola.value.set(c); };
+  return sombras(g);
+}
+
+// Espátula: lâmina com o fio na origem, cabo para +Y. Lâmina de aço (com bisel no fio e cantos
+
+// rolete de pressão: a linha de contato do rolo fica na origem, o eixo do rolo é X
+export function rolete(largura = 0.04, raio = 0.016) {
+  const g = new THREE.Group(), ferro = FERRO();
+  const rolo = new THREE.Mesh(new THREE.CylinderGeometry(raio, raio, largura, 28), mat('#3a3d42', 0.75)); rolo.rotation.z = Math.PI / 2; rolo.position.y = raio;
+  g.add(rolo, caixa(0.003, 0.05, 0.008, ferro, -largura / 2 - 0.003, raio + 0.02, 0.004), caixa(0.003, 0.05, 0.008, ferro, largura / 2 + 0.003, raio + 0.02, 0.004));
+  g.add(caixa(largura + 0.009, 0.004, 0.008, ferro, 0, raio + 0.045, 0.006));
+  const cabo = cilindro(0.011, 0.012, 0.11, mat('#0e2b58', 0.5), 0, raio + 0.1, 0.022, 16); cabo.rotation.x = 0.22;
+  g.add(cabo);
+  g.userData.rolo = rolo;
+  return sombras(g);
+}
+// sargento (grampo F): a sapata fixa fica em x = 0 e a móvel em x = abertura; a barra passa por cima (y = garganta)
+export function sargento(maximo = 0.14, garganta = 0.07) {
+  const g = new THREE.Group(), ferro = mat('#23262b', 0.45, 0.7), laranja = mat('#e6691d', 0.5);
+  g.add(caixa(maximo + 0.09, 0.02, 0.006, ACO(), (maximo + 0.05) / 2 - 0.02, garganta, 0));      // barra
+  g.add(caixa(0.018, garganta + 0.012, 0.012, ferro, -0.009, garganta / 2, 0));                 // braço fixo
+  g.add(cilindro(0.011, 0.011, 0.004, laranja, -0.002, 0, 0).rotateZ(Math.PI / 2));             // sapata fixa
+  const movel = new THREE.Group();
+  movel.add(caixa(0.02, garganta + 0.016, 0.014, ferro, 0.038, garganta / 2, 0));               // braço móvel
+  movel.add(cilindro(0.004, 0.004, 0.085, ACO(), 0.0445, 0, 0, 12).rotateZ(Math.PI / 2));       // fuso (começa atrás da sapata)
+  movel.add(cilindro(0.011, 0.011, 0.004, laranja, 0.002, 0, 0).rotateZ(Math.PI / 2));          // sapata móvel
+  movel.add(cilindro(0.01, 0.012, 0.06, laranja, 0.112, 0, 0, 14).rotateZ(Math.PI / 2));        // manopla
+  g.add(movel);
+  g.userData.abrir = (v) => { movel.position.x = v; };
+  g.userData.abrir(maximo);
+  return sombras(g);
+}
+
+// Lixa presa num taco de madeira: a face da lixa fica na origem (plano XZ, virada para -Y) e o taco
+// sobe em +Y. `largura` é a medida em X e `comprimento` a medida em Z da face.
+export function lixa(largura = 0.03, comprimento = 0.06) {
+  const g = new THREE.Group();
+  const taco = caixa(largura, 0.024, comprimento, mat('#c99a63', 0.62), 0, 0.0128, 0);
+  // papel da lixa: grão abrasivo (mapa de normais 'grao' repetido) sobre o fundo marrom
+  const grao = relevo('grao').clone();
+  grao.repeat.set(largura / 0.012, comprimento / 0.012);
+  grao.needsUpdate = true;
+  const papel = caixa(largura + 0.001, 0.0008, comprimento + 0.001, new THREE.MeshStandardMaterial({ color: '#7d4f32', roughness: 0.96, normalMap: grao, normalScale: new THREE.Vector2(1.4, 1.4) }), 0, 0.0004, 0);
+  g.add(taco, papel);
+  return sombras(g);
 }

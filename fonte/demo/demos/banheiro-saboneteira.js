@@ -1,0 +1,44 @@
+// Adesivo de Montagem PL600: fixação da saboneteira na parede do box, sem furar o revestimento.
+// Roteiro baseado na ficha técnica do PL600 (fonte/fichas.js e FichaTecnica/): superfícies
+// limpas; bico cortado em 45°; adesivo em cordões verticais; juntar e pressionar com firmeza, com
+// até 5 minutos para ajustar; excesso retirado com pano umedecido com álcool doméstico antes de
+// secar; cura total de 24 a 72 horas.
+// O movimento (sair, girar, aplicar, voltar) é montado por fixacao.js.
+//
+// Medidas do banheiro.glb: a placa da saboneteira (Banheiro_Saboneteira_Placa, 14 x 6 cm) fica na
+// parede do fundo do box (o cômodo do lado de z maior), centrada em x = 4,43, y = 4,11; o verso
+// dela fica no plano z = -3,85, atrás da face do azulejo (z = -3,84).
+import { demoDeFixacao } from './fixacao.js';
+
+export default demoDeFixacao({
+  id: 'banheiro-saboneteira', produto: 'pl600', titulo: 'Saboneteira',
+  pecas: ['Banheiro_Saboneteira', 'Banheiro_Saboneteira_Placa'],
+  centro: [4.43, 4.11, -3.85], parede: -3.84, normal: 1, afasta: 0.2, folga: 0.002,
+  // três cordões verticais de 4 cm no verso da placa
+  cordoes: [-0.045, 0, 0.045].map((x) => ({ x, y0: -0.02, y1: 0.02 })),
+  perfil: [0.006, 0.006],
+  excesso: [{ x0: -0.055, x1: 0.055, y: -0.031 }],
+  destaque: [{ x0: -0.07, x1: 0.07, y0: -0.03, y1: 0.03 }],
+  limpa: [0.06, 0.022],
+  // os alvos ficam no ar, na frente da saboneteira (dentro do box)
+  tomadas: {
+    geral: { camera: [4.08, 4.32, -3.25], alvo: [4.42, 4.14, -3.66] },
+    perto: { camera: [4.18, 4.24, -3.32], alvo: [4.43, 4.13, -3.68] },
+    fora: { camera: [4.15, 4.30, -3.05], alvo: [4.43, 4.14, -3.50] },
+    verso: { camera: [4.30, 4.08, -3.22], alvo: [4.43, 4.14, -3.55] },
+  },
+  luz: { pos: [4.10, 4.95, -3.10], alvo: [4.43, 4.11, -3.70], forca: 5 },
+  textos: {
+    porque: [
+      ['A saboneteira é fixada direto no azulejo do box, sem furar o revestimento.'],
+      ['O PL600 tem agarre imediato e é resistente à chuva e à umidade: aguenta a água do banho.', /Agarre/, /umidade/],
+      ['Cola em metal, cerâmica e alvenaria.', /metal/],
+    ],
+    limpa: 'As superfícies precisam estar firmes, limpas e secas, sem poeira, óleo ou graxa.',
+    aplica: 'Corte o bico em 45° e aplique o PL600 em cordões verticais no verso da peça.',
+    junta: 'Junte as partes e pressione com firmeza. Dá para ajustar a posição em até 5 minutos.',
+    excesso: 'Retire o excesso com um pano umedecido com álcool doméstico, antes de secar.',
+    cura: ['Depois de 5 minutos o PL600 começa a endurecer.', 'A cura total leva de 24 a 72 horas.'],
+    resultado: ['Saboneteira firme no box, sem furos no azulejo.', 'Agarre imediato, resistente à chuva e à umidade.'],
+  },
+});

@@ -188,6 +188,13 @@
   inset: 0;
   z-index: 8;
   pointer-events: none;   /* o toque fora do painel gira a câmera */
+  /* medidas do painel e do Zeca, usadas juntas para ele ficar sempre no canto do painel:
+     --zeca         largura do Zeca (a altura é 1,5 vez a largura, pela proporção da imagem)
+     --painel-esq   distância do painel até a borda esquerda da tela
+     --painel-baixo distância do painel até a borda de baixo da tela */
+  --zeca: 13rem;
+  --painel-esq: var(--margem);
+  --painel-baixo: clamp(1rem, 4vh, 2.5rem);
 }
 
 .demo[hidden] {
@@ -234,10 +241,12 @@
    prontos, com este estilo, se forem descomentados */
 .demo__painel {
   position: absolute;
-  left: var(--margem);
-  bottom: clamp(1rem, 4vh, 2.5rem);
-  width: min(35rem, calc(100% - 2rem));
-  padding: .85rem 1.1rem .85rem 10.18rem;
+  left: var(--painel-esq);
+  bottom: var(--painel-baixo);
+  width: min(38rem, calc(100% - 2rem));
+  /* o texto começa depois das mãos do Zeca: elas chegam a 98 % da largura da imagem, e a imagem
+     começa 6 % da largura antes do painel (veja .Zeca) */
+  padding: .85rem 1.1rem .85rem calc(var(--zeca) * .92 + 1rem);
   border-radius: var(--raio);
   background: rgba(0, 46, 95, .94);
   color: var(--branco);
@@ -429,13 +438,16 @@
   color: var(--azul);
 }
 
-/* ZECA  */
-.Zeca{
+/* ZECA: em pé no canto esquerdo do painel, com os pés na borda de baixo dele. Fica 6 % da sua
+   largura para fora do painel e, como é mais alto que o painel, a cabeça passa por cima dele.
+   z-index 1: desenhado na frente do fundo do painel. */
+.Zeca {
   position: absolute;
   z-index: 1;
-  bottom: clamp(1rem, 4vh, 2.5rem);
-  width: 12rem;
-  left: 2rem;
+  left: max(0rem, calc(var(--painel-esq) - var(--zeca) * .06));
+  bottom: var(--painel-baixo);
+  width: var(--zeca);
+  height: auto;
   pointer-events: none;
 }
 

@@ -13,6 +13,8 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // (só os produtos que aparecem nas demonstrações; para uma demonstração nova, some o produto aqui)
 const PRODUTOS = {
   'silicone-banheiro-cozinha': 'revolucao',
+  'contato-extraforte': 'revolucao',     // bisnaga
+  'cola-madeira': 'revolucao',           // frasco
 };
 const saida = {};
 for (const [id, tipo] of Object.entries(PRODUTOS)) {

@@ -122,21 +122,23 @@ html {
   font-size: 2rem;
 }
 
-/* painel da demonstração: faixa embaixo, de ponta a ponta */
+/* painel da demonstração: faixa embaixo, de ponta a ponta, com o Zeca menor no canto */
+.demo {
+  --zeca: 10rem;
+  --painel-esq: .5rem;
+  --painel-baixo: max(.5rem, env(safe-area-inset-bottom, 0px));
+}
 .demo__painel {
-  left: .5rem;
   right: .5rem;
-  bottom: .5rem;
   width: auto;
-  padding: .7rem .9rem .7rem 9.4rem;
+  padding: .65rem .75rem .65rem calc(var(--zeca) * .92 + .6rem);
 }
-.Zeca{
-  width: 11rem;
-  left: .05rem;
-  bottom: .3rem;
-}
-.demo__titulo { font-size: 1.2rem; }
-.demo__legenda { min-height: 3.4em; font-size: .95rem; }
+.demo__titulo { font-size: 1.15rem; }
+.demo__legenda { min-height: 3.9em; margin-top: .6rem; font-size: .9rem; line-height: 1.3; }
+/* as três etapas cabem lado a lado: letra menor e, se precisar, o texto quebra em duas linhas */
+.demo__etapas { gap: .25rem; margin-top: .6rem; }
+.demo__etapas button { min-height: 2.3rem; padding: .2rem .3rem; font-size: .64rem; letter-spacing: .01em; line-height: 1.1; }
+.demo__tocar { width: 2.6rem; height: 2.6rem; }
 .demo__como, .demo__fonte { display: none; }
 .demo__cura li span { font-size: .7rem; }
 /* os diferenciais ficam numa linha só, que rola de lado (o painel não cresce) */
@@ -236,10 +238,6 @@ html {
 
 /* ---------------------------------------------------------------- deitado: menu do lado */
 @media (orientation: landscape) {
- .Zeca{
-  width: 11rem;
-  left: .05rem;
-  }
   :root {
     --topo: 2.9rem;
     --gaveta: 22rem;
@@ -303,10 +301,19 @@ html {
     min-height: 2.9rem;
   }
 
-  /* deitado o painel da demonstração fica no canto, não na largura toda */
+  /* deitado (tela baixa) o painel fica no canto, menor e mais compacto: a cena precisa da altura */
+  .demo { --zeca: 5.2rem; }
   .demo__painel {
     right: auto;
-    width: min(34.2rem, 62%);
-    padding: .7rem .9rem .7rem 9.9rem;
+    width: min(30rem, 56%);
+    max-height: calc(100% - 4rem);
+    padding: .5rem .7rem .5rem calc(var(--zeca) * .92 + .55rem);
   }
+  .demo__produto { font-size: .62rem; }
+  .demo__titulo { font-size: 1rem; margin-top: 0; }
+  .demo__etapas { margin-top: .4rem; }
+  .demo__etapas button { min-height: 1.9rem; font-size: .62rem; }
+  .demo__legenda { min-height: 2.7em; margin-top: .4rem; font-size: .8rem; line-height: 1.3; }
+  .demo__painel > :not(.demo__controles) + .demo__controles { margin-top: .45rem; }
+  .demo__tocar { width: 2.2rem; height: 2.2rem; }
 }
