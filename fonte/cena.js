@@ -231,6 +231,7 @@ export function iniciarCena(canvas, { aoProgresso }) {
     voo = null;
     camera.position.copy(d.pos); controles.target.copy(d.alvo); camera.lookAt(d.alvo);
     distSuave = null;
+    valida = null;
     aoMudarModo();
     precisaDesenhar = true;
   }
@@ -256,6 +257,9 @@ export function iniciarCena(canvas, { aoProgresso }) {
   let barreira = null;
   let distSuave = null;
   const desejada = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
+  // última posição livre da câmera (sem parede nem móvel entre ela e o alvo) e o alvo daquele momento
+  let valida = null;
+  const validaAlvo = new THREE.Vector3();
   const raio = new THREE.Raycaster();
   // caixa = [x0, y0, z0, x1, y1, z1] (o vão livre do cômodo, em metros);
   // obstaculos = malhas que a câmera não atravessa; folga = distância mínima até a parede
@@ -265,7 +269,15 @@ export function iniciarCena(canvas, { aoProgresso }) {
       obstaculos: def.obstaculos || [], margem: def.margem ?? 0.07,
     } : null;
     distSuave = null;
+    valida = null;
     precisaDesenhar = true;
+  }
+  // Diz se a malha `o` bloqueia a câmera. Não bloqueia: um objeto escondido (visible = false nele
+  // ou num pai; o Raycaster testa as malhas mesmo invisíveis) e o que está dentro de um grupo
+  // marcado com userData.foraDaBarreira (as peças que uma demonstração está movendo).
+  function bloqueia(o) {
+    for (let p = o; p; p = p.parent) if (!p.visible || p.userData.foraDaBarreira) return false;
+    return true;
   }
   // Até onde a câmera pode ir, a partir do alvo, na direção `dir` (unitária)
   function distanciaLivre(origem, dir, dist) {
@@ -279,10 +291,26 @@ export function iniciarCena(canvas, { aoProgresso }) {
     if (barreira.obstaculos.length) {
       raio.set(origem, dir);
       raio.near = 0; raio.far = t + barreira.margem;
-      const toques = raio.intersectObjects(barreira.obstaculos, false);
-      if (toques.length) { t = Math.min(t, toques[0].distance - barreira.margem); teto = toques[0].distance - 0.01; }
+      const toque = raio.intersectObjects(barreira.obstaculos, false).find((h) => bloqueia(h.object));
+      if (toque) { t = Math.min(t, toque.distance - barreira.margem); teto = toque.distance - 0.01; }
     }
     return Math.max(0.005, Math.min(teto, Math.max(0.05, t)));
+  }
+  // Trava do giro: quando a pessoa gira ou afasta a câmera e a nova posição fica atrás de uma parede
+  // ou de um móvel, a câmera volta para a última posição livre (o giro para no obstáculo). Sem isso
+  // a barreira (prenderCamera) puxaria a câmera para a frente do obstáculo, colada no alvo.
+  // Só vale com o mesmo alvo: depois de um voo ou de um enquadramento a referência recomeça, e se
+  // ainda não há posição livre a barreira continua cuidando do enquadramento.
+  function travarGiro() {
+    _o.copy(controles.target).clamp(barreira.caixa.min, barreira.caixa.max);
+    _d.subVectors(camera.position, _o);
+    const dist = _d.length();
+    if (dist < 1e-6) return;
+    _d.divideScalar(dist);
+    const livre = distanciaLivre(_o, _d, dist) >= dist - 0.002;
+    const mesmoAlvo = valida && validaAlvo.distanceToSquared(controles.target) < 1e-8;
+    if (livre) { valida = (valida || new THREE.Vector3()).copy(camera.position); validaAlvo.copy(controles.target); }
+    else if (mesmoAlvo) { camera.position.copy(valida); camera.lookAt(controles.target); }
   }
   function prenderCamera(dt) {
     _o.copy(controles.target).clamp(barreira.caixa.min, barreira.caixa.max);   // o alvo pode estar encostado na parede
@@ -335,6 +363,7 @@ export function iniciarCena(canvas, { aoProgresso }) {
         base = null;
       }
       controles.update();
+      if (barreira) travarGiro();
     }
 
     aplicarDeslocamento(false);

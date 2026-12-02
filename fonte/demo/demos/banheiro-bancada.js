@@ -33,7 +33,7 @@ export default {
   // box (x < 3,88): a barreira da câmera usa a linha entre o alvo e a câmera.
   tomadas: {
     geral: { camera: [3.75, 4.62, -2.40], alvo: [3.10, 4.20, -3.40] },
-    lado_e: { camera: [2.22, 4.32, -2.98], alvo: [2.46, 4.03, -3.56] },
+    lado_e: { camera: [2.28, 4.32, -2.96], alvo: [2.46, 4.03, -3.56] },
     lado_d: { camera: [3.80, 4.30, -2.90], alvo: [3.65, 4.03, -3.56] },
     frente: { camera: [3.05, 4.40, -2.60], alvo: [3.05, 4.05, -3.28] },
     junta_e: { camera: [2.86, 4.44, -3.18], alvo: [2.76, 4.11, -3.79] },
@@ -86,7 +86,8 @@ export default {
 
     // ---- selante: cordão contínuo na junta com a parede e o filete depois da espátula
     const juntas = JUNTAS.map(([x0, x1], i) => {
-      const c = new Caminho([[x0, TOPO + 0.0002, PAREDE + 0.0004], [x1, TOPO + 0.0002, PAREDE + 0.0004]], { normal: [0, 1, 0] });
+      // a bancada termina FOLGA acima da posição do modelo (a camada de adesivo nas laterais)
+      const c = new Caminho([[x0, TOPO + FOLGA + 0.0002, PAREDE + 0.0004], [x1, TOPO + FOLGA + 0.0002, PAREDE + 0.0004]], { normal: [0, 1, 0] });
       const fresco = criarCordao(c, deslocar(perfilRedondo(0.0088, 0.0062), 0.0034), pl.mat, { pontas: 'cupula', variacao: 0.05, ondula: 0.05, semente: 51 + i });
       const alisado = criarCordao(c, perfilCantoAlto(0.0072, 0.0068), pl.mat, { pontas: 'cupula' });
       const faixa = faixaDaJunta(c, { lado: 0.026, alto: 0.02 });
@@ -126,10 +127,14 @@ export default {
     const vemVai = { repouso: { desloca: [0.06, 0.16, 0.2] }, saida: { desloca: [-0.06, 0.16, 0.2] } };
     seguirCaminho(r, 'junta0', arma2, caminhoJunta(0), { inclina: 0.35, tomba: 0.72, afasta: 0.004, cabo: 'baixo', ...vemVai });
     const arma3 = pistola('pl700'); arma3.name = 'Pistola3'; raiz.add(arma3);
-    seguirCaminho(r, 'junta1', arma3, caminhoJunta(1), { inclina: 0.35, tomba: 0.72, afasta: 0.004, cabo: 'baixo', ...vemVai });
+    // a junta da direita começa ao lado da torneira (x = 3,10): com inclinação negativa o corpo da
+    // pistola vai na frente do bico (para +x), longe da torneira
+    seguirCaminho(r, 'junta1', arma3, caminhoJunta(1), { inclina: -0.35, tomba: 0.72, afasta: 0.004, cabo: 'baixo', ...vemVai });
     const alisa2 = espatula(0.014, { corLamina: '#f1f1ee', corCabo: '#e6691d', comprimento: 0.05 }); alisa2.name = 'Alisa2'; raiz.add(alisa2);
     seguirCanto(r, 'alisa0', alisa, caminhoJunta(0), { largura: 0.014, inclina: 0.7, ...vemVai });
-    seguirCanto(r, 'alisa1', alisa2, caminhoJunta(1), { largura: 0.014, inclina: 0.7, ...vemVai });
+    // a da direita começa ao lado da torneira: deitada para a frente (inclinação negativa), com o
+    // cabo para +x, longe dela
+    seguirCanto(r, 'alisa1', alisa2, caminhoJunta(1), { largura: 0.014, inclina: -0.7, ...vemVai });
     for (const n of ['pistola', 'pano', 'junta0', 'junta1', 'alisa0', 'alisa1']) r.inicio(n + '.vis', 0);
     for (const [k, v] of Object.entries({ destaque: 0, faixa: 0, 'faixa.frente': 0, cura: 0 })) r.inicio(k, v);
 

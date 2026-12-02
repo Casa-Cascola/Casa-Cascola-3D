@@ -499,13 +499,15 @@ export default {
           );
         rolo.userData.girar(-(v("fitaA") + v("fitaB")) * 40);
       }
-      // ponta puxada: só na parede e no vidro (na borda do espelho não há espaço para ela)
+      // ponta puxada: só na parede e no vidro (na borda do espelho não há espaço para ela). Na
+      // parede, o pedaço vai da ponta solta (s = 0) até a borda do espelho (s = 1): o rolinho da
+      // ponta tem 9 mm de raio, então ele só aparece a mais de 1,2 cm da borda (s < 0,9 em 12 cm).
       const ta = v("tiraA"),
         tb = v("tiraB"),
         fim = ta < 1 ? fimA : fimB;
       ponta.visible =
         ((ta > 0 && ta < 1) || (tb > 0 && tb < 1)) &&
-        (fim.i === 0 || fim.i === 3);
+        ((fim.i === 0 && fim.s < 1 - 0.012 / NA_PAREDE) || fim.i === 3);
       if (ponta.visible) naFita(ponta, fim);
     });
   },

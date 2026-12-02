@@ -115,6 +115,9 @@ function montar(eu, grupo) {
   const { scene } = tres, def = eu.def;
   const raiz = new THREE.Group();
   raiz.name = 'Demo';
+  // o que fica dentro da raiz (ferramentas e as peças do cômodo que a demonstração move, presas
+  // num pivô) não empurra a câmera: a barreira de cena.js ignora os descendentes deste grupo
+  raiz.userData.foraDaBarreira = true;
   scene.add(raiz);
   eu.raiz = raiz; eu.grupo = grupo;
 
@@ -173,6 +176,14 @@ function montar(eu, grupo) {
       return p;
     },
     materia: (idProduto, extra) => criarMateria(idProduto, extra),
+    // Marca um objeto do cômodo que a demonstração move fora de um pivô (r.objeto direto nele):
+    // enquanto a demonstração está aberta, ele não empurra a câmera (userData.foraDaBarreira, lido
+    // pela barreira de cena.js). A marca sai ao fechar.
+    solta(o) {
+      o.userData.foraDaBarreira = true;
+      eu.desfazer.push(() => { delete o.userData.foraDaBarreira; });
+      return o;
+    },
   };
   scene.updateMatrixWorld(true);
   def.montar(ctx);
@@ -303,4 +314,4 @@ export function irParaEtapa(id) {
 }
 
 // para testes e para abrir direto num instante: window.__demo.ir(12.5)
-if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def };
+if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })) };

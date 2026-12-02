@@ -14,18 +14,25 @@ import { reto, limita } from '../motor.js';
 
 const XB = 2.5197, Y0 = 3.50, Y1 = 3.52, YM = (Y0 + Y1) / 2;
 const ZT = -3.84, ZF = -3.38, ZM = (ZT + ZF) / 2;     // trecho da face que recebe cola: de trás para a frente
-const AFASTA = 0.12;                                  // quanto a lateral se afasta da base (metros, para -x)
+// quanto a lateral se afasta da base (metros, para -x): ela vai para x de 2,24 a 2,26, a 9 cm da
+// parede (x = 2,15), e a câmera cabe no vão entre ela e a base
+const AFASTA = 0.26;
 const SARGENTO = 1.18;                                // abertura máxima do sargento (metros)
 
 export default {
   id: 'banheiro-gabinete', produto: 'cola-madeira', comodo: 'banheiro',
   titulo: 'Lateral do gabinete',
   // Os alvos ficam no ar: à esquerda do gabinete (x < 2,5) ou embaixo dele (y < 3,5), na frente.
+  // As câmeras ficam dentro do vão livre do banheiro (x ≥ 2,25: a caixa do cômodo menos a folga de
+  // 10 cm); `vao` e `cola` ficam no vão entre a lateral afastada (x ≤ 2,26) e a base.
   tomadas: {
-    geral: { camera: [2.05, 3.95, -2.75], alvo: [2.50, 3.62, -3.32] },
-    vao: { camera: [2.08, 3.72, -2.95], alvo: [2.45, 3.53, -3.45] },
-    cola: { camera: [2.20, 3.66, -3.05], alvo: [2.46, 3.52, -3.52] },
-    prensa: { camera: [2.15, 3.70, -2.70], alvo: [2.80, 3.46, -3.30] },
+    geral: { camera: [2.30, 3.98, -2.68], alvo: [2.50, 3.62, -3.32] },
+    vao: { camera: [2.30, 3.76, -2.92], alvo: [2.45, 3.53, -3.45] },
+    // junta: a lateral voltando para o lugar, vista da frente; o alvo fica na frente do gabinete
+    // (z > -3,33), e o voo até `prensa` não passa por dentro dele
+    junta: { camera: [2.31, 3.80, -2.78], alvo: [2.50, 3.64, -3.29] },
+    cola: { camera: [2.30, 3.66, -3.16], alvo: [2.48, 3.56, -3.58] },
+    prensa: { camera: [2.30, 3.72, -2.60], alvo: [2.80, 3.46, -3.30] },
   },
   luz: { pos: [2.35, 4.6, -2.75], alvo: [2.5, 3.5, -3.5], forca: 6 },
 
@@ -102,12 +109,23 @@ export default {
     r.legenda('Aplique a Cola Madeira em uma das superfícies.');
     chegar('frasco'); r.anima('fS', 1, 3.2, reto).vai('frasco.s', 1, 3.2, reto); terminar('frasco');
     r.legenda('Espalhe em camada uniforme, do meio para as pontas.');
-    r.mostra('pa').viaja('pa', naFace(ZM - 0.004, 0.0006), giroPa(-1), { dur: 1.4, sobe: 0.02 });
+    // A espátula entra e sai pela frente do gabinete (z = -3,20, fora dele): vira já do lado de fora
+    // e anda no vão entre a face (x = XB) e a lateral afastada (x ≈ 2,26), 1,2 cm afastada da face.
+    // Assim nenhuma rotação acontece perto da lateral.
+    const NA_FRENTE = [XB - 0.06, YM + 0.27, -3.20], NO_VAO = [XB - 0.012, YM, -3.20], DE_PE = girar([0, 1, 0], [1, 0, 0]);
+    r.mostra('pa').vai('pa.pos', NA_FRENTE, 0.6).anima('pa.rot', giroPa(-1), 0.5).vai('pa.pos', NO_VAO, 0.5);
+    r.vai('pa.pos', naFace(ZM - 0.004, 0.012), 0.6).vai('pa.pos', naFace(ZM - 0.004, 0.0006), 0.2);
     r.anima('mA', 1, 1.8, reto).vai('pa.pos', naFace(ZT + 0.004, 0.0006), 1.8, reto);
-    r.viaja('pa', naFace(ZM + 0.004, 0.0006), giroPa(1), { dur: 1.0, sobe: 0.03 });
+    // troca de lado: desencosta 1,2 cm, fica quase de pé (EM_PE) acima do meio e só então vira para
+    // o outro sentido. As rotações são interpoladas ângulo a ângulo (Euler): passar por uma pose
+    // intermediária evita que o cabo varra para -x e bata na lateral afastada.
+    const EM_PE = girar([-0.12, 1, 0], [0, 0, -1]);
+    r.vai('pa.pos', naFace(ZT + 0.004, 0.012), 0.2).anima('pa.rot', EM_PE, 0.4).vai('pa.pos', naFace(ZM, 0.012), 0.4)
+      .anima('pa.rot', giroPa(1), 0.4).vai('pa.pos', naFace(ZM + 0.004, 0.012), 0.4).vai('pa.pos', naFace(ZM + 0.004, 0.0006), 0.2);
     r.anima('mB', 1, 1.8, reto).vai('pa.pos', naFace(ZF - 0.004, 0.0006), 1.8, reto);
-    r.viaja('pa', ESPERA.pos, girar([0, 1, 0], [1, 0, 0]), { dur: 1.2, sobe: 0.03 }).mostra('pa', false);
-    r.tomada('vao', 1.4).legenda('Junte as partes logo em seguida: não passe de 5 minutos entre a montagem e a prensagem.');
+    r.vai('pa.pos', naFace(ZF - 0.004, 0.012), 0.2).vai('pa.pos', NO_VAO, 0.4);
+    r.anima('pa.rot', DE_PE, 0.5).vai('pa.pos', NA_FRENTE, 0.5).vai('pa.pos', ESPERA.pos, 0.6).mostra('pa', false);
+    r.tomada('junta', 1.4).legenda('Junte as partes logo em seguida: não passe de 5 minutos entre a montagem e a prensagem.');
     r.cura(0).vai('lateral.pos', LUGAR, 1.8);
     r.tomada('prensa', 1.6).legenda('Mantenha as peças prensadas até a secagem completa.');
     r.mostra('sargento').vai('sargento.pos', NO_LUGAR, 1.4);

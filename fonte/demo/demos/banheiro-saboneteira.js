@@ -25,7 +25,8 @@ export default demoDeFixacao({
     geral: { camera: [4.08, 4.32, -3.25], alvo: [4.42, 4.14, -3.66] },
     perto: { camera: [4.18, 4.24, -3.32], alvo: [4.43, 4.13, -3.68] },
     fora: { camera: [4.15, 4.30, -3.05], alvo: [4.43, 4.14, -3.50] },
-    verso: { camera: [4.30, 4.08, -3.22], alvo: [4.43, 4.14, -3.55] },
+    // verso: um pouco mais afastada e mais alta, para a pistola (com o cabo para baixo) caber inteira
+    verso: { camera: [4.14, 4.22, -3.00], alvo: [4.42, 4.22, -3.55] },
   },
   luz: { pos: [4.10, 4.95, -3.10], alvo: [4.43, 4.11, -3.70], forca: 5 },
   textos: {

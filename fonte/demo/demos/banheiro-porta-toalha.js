@@ -17,6 +17,10 @@ export default demoDeFixacao({
   // dois pontos de adesivo em cada canopla (acima e abaixo do centro)
   cordoes: [-0.25, 0.25].flatMap((x) => [{ x, y0: 0.006, y1: 0.010 }, { x, y0: -0.010, y1: -0.006 }]),
   perfil: [0.008, 0.007],
+  // Tomada de cada ponto: a câmera fica do lado oposto ao da canopla em que a pistola está (perto
+  // da câmera a pistola tamparia a peça). Os dois primeiros pontos são da canopla de x = 3,65
+  // (câmera em x menor, versoE); os dois últimos, da de x = 3,15 (câmera em x maior, verso).
+  versoPorCordao: ['versoE', 'versoE', 'verso', 'verso'],
   excesso: [{ x0: -0.262, x1: -0.238, y: -0.0235 }, { x0: 0.238, x1: 0.262, y: -0.0235 }],
   destaque: [{ x0: -0.272, x1: -0.228, y0: -0.022, y1: 0.022 }, { x0: 0.228, x1: 0.272, y0: -0.022, y1: 0.022 }],
   limpa: [0.26, 0.02],
@@ -27,7 +31,9 @@ export default demoDeFixacao({
     perto: { camera: [3.12, 4.62, -2.75], alvo: [3.40, 4.66, -1.98] },
     // `retrato`: tela em pé (celular); a câmera fica mais longe para a peça de 52 cm caber na largura
     fora: { camera: [3.32, 4.78, -3.45], alvo: [3.40, 4.66, -2.10], retrato: { camera: [3.36, 4.80, -3.60], alvo: [3.40, 4.66, -2.10] } },
-    verso: { camera: [3.42, 4.64, -2.72], alvo: [3.42, 4.70, -2.14], retrato: { camera: [3.42, 4.66, -3.30], alvo: [3.42, 4.70, -2.14] } },
+    // verso e versoE: de lado (x maior e x menor), para a pistola (cabo para baixo) aparecer de perfil
+    verso: { camera: [3.76, 4.84, -2.60], alvo: [3.36, 4.76, -2.16], retrato: { camera: [3.42, 4.66, -3.30], alvo: [3.42, 4.70, -2.14] } },
+    versoE: { camera: [2.96, 4.84, -2.58], alvo: [3.44, 4.76, -2.16], retrato: { camera: [3.38, 4.66, -3.30], alvo: [3.38, 4.70, -2.14] } },
   },
   luz: { pos: [3.05, 5.45, -2.65], alvo: [3.40, 4.65, -1.95], forca: 6 },
   textos: {

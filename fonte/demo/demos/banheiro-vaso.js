@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Caminho, arcoElipse, criarCordao, perfilRedondo, perfilCantoAlto, deslocar, faixaDaJunta } from '../cordao.js';
 import { pistola, espatula, pano, seguirCaminho, seguirCanto } from '../pecas.js';
-import { reto } from '../motor.js';
+import { reto, limita } from '../motor.js';
 
 // Pé do vaso no piso (medido no banheiro.blend, depois do Subdivision): uma elipse.
 // A frente do vaso olha para -z; atrás (+z) fica a parede da porta.
@@ -62,7 +62,13 @@ export default {
     // Atrás do vaso fica a parede: no começo a pistola empurra (o corpo vai na frente, longe da parede)
     // e no fim ela puxa (o corpo vem atrás, também longe da parede). Na frente do vaso ela fica de pé.
     const inclinaPistola = (s) => 0.42 * Math.max(-1, Math.min(1, (s - 0.5) / 0.3));
-    seguirCaminho(r, 'pistola', arma, junta, { inclina: inclinaPistola, tomba: 0.72, afasta: 0.004, cabo: 'baixo', ...vemVai(0.22) });
+    // Do lado direito (+x) fica o vidro de correr do box, a uns 35 cm do pé: no começo do caminho
+    // (s < 0,25, de 40° a -25° na elipse) a pistola tomba menos para fora; de s = 0,25 a 0,40 o
+    // tombo cresce até o valor do resto da volta.
+    const tombaPistola = (s) => 0.72 - 0.44 * limita((0.40 - s) / 0.15);
+    // a pistola chega de cima e de fora da bacia (mais alta e menos para +x que as outras ferramentas:
+    // o vidro de correr do box fica a 35 cm, do lado +x, e a bacia é mais larga que o pé)
+    seguirCaminho(r, 'pistola', arma, junta, { inclina: inclinaPistola, tomba: tombaPistola, afasta: 0.004, cabo: 'baixo', ...vemVai(0.22), repouso: { desloca: [0.07, 0.25, -0.12] } });
     for (const n of ['pano', 'pistola', 'alisa']) r.inicio(n + '.vis', 0);
     for (const [k, v] of Object.entries({ cura: 0, faixa: 0, 'faixa.frente': 0 })) r.inicio(k, v);
 

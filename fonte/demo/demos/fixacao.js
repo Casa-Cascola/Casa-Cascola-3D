@@ -24,6 +24,8 @@
 //                `para` é uma lista de deslocamentos no mundo, feitos um depois do outro; no fim o
 //                objeto fica escondido. A posição final não pode ficar entre a câmera e o alvo
 //                (a barreira da câmera também enxerga objetos escondidos).
+//   versoPorCordao  (opcional) nome da tomada usada enquanto a pistola aplica cada cordão; quando
+//                muda de um cordão para o seguinte, a câmera troca de tomada no trecho pelo ar
 //   destaque     [{ x0, x1, y0, y1 }] retângulos na parede (coordenadas da peça) acesos na etapa
 //                "Por que usar"
 //   textos       { porque: [[legenda, ...padrões de destaque]], aplica, pontos, junta, excesso,
@@ -45,9 +47,11 @@ export function demoDeFixacao(p) {
 
       // ---- a peça: os objetos passam a ser filhos de um pivô no centro do verso (ctx.pivo).
       // Posições do pivô: na parede, fora dela (girada 180° em volta de Y, com o verso para dentro
-      // do cômodo) e, no fim, de volta, afastada `folga` da parede pela camada de adesivo.
+      // do cômodo) e, no fim, de volta, com o verso afastado `folga` da face da parede (ZP) pela
+      // camada de adesivo. Quando o verso do modelo fica atrás da face do azulejo (CZ ≠ ZP), a peça
+      // colada termina um pouco mais para fora que no modelo, e o adesivo não entra no azulejo.
       const pivo = ctx.pivo(p.pecas, p.centro);
-      const naParede = [CX, CY, CZ], fora = [CX, CY, CZ + N * A], colada = [CX, CY, CZ + N * p.folga];
+      const naParede = [CX, CY, CZ], fora = [CX, CY, CZ + N * A], colada = [CX, CY, ZP + N * p.folga];
       r.objeto('peca', pivo, { pos: naParede, rot: [0, 0, 0] });
 
       // Ponto do verso (x, y da peça; `sobe` metros para fora do verso) no mundo, com a peça fora da
@@ -109,10 +113,11 @@ export function demoDeFixacao(p) {
       arma.name = 'Pistola'; trapo.name = 'Pano'; trapo2.name = 'PanoAlcool';
       raiz.add(arma, trapo, trapo2);
       // Pistola com pose fixa: eixo (do bico para o cabo) a 45° da normal do verso, inclinado para
-      // cima; como a ponta desce, o bico vai na frente. `lado` é a direção do cabo (+x): a abertura
-      // do berço, onde aparece o rótulo, fica para -x.
+      // cima; como a ponta desce, o bico vai na frente. `lado` é a direção do cabo: [0, -1, 0] tirado
+      // da componente ao longo do eixo (quaternioDaBase) dá (0, -1, N)/√2, ou seja, o cabo fica no
+      // plano vertical da pistola, apontando para baixo e para fora da parede.
       seguirCaminho(r, 'pistola', arma, caminho, {
-        fixo: { eixo: [0, Math.SQRT1_2, N * Math.SQRT1_2], lado: [1, 0, 0] },
+        fixo: { eixo: [0, Math.SQRT1_2, N * Math.SQRT1_2], lado: [0, -1, 0] },
         repouso: { desloca: [-0.08, 0.2, N * 0.22] }, saida: { desloca: [-0.1, -0.02, N * 0.26] },
       });
       // pano no verso: zigue-zague que cobre a peça (larguras de p.limpa)
@@ -121,14 +126,16 @@ export function demoDeFixacao(p) {
       seguirCaminho(r, 'pano', trapo, new Caminho(zigue.map(([x, y]) => noVersoFora(x, y)), { normal: [0, 0, N] }), {
         inclina: 0, repouso: { desloca: [-0.1, 0.18, N * 0.2] }, saida: { desloca: [-0.1, 0.18, N * 0.2] },
       });
-      // pano com álcool: passa por cima do excesso, rente à parede, de um lado para o outro
+      // pano com álcool: passa por cima do excesso, rente à parede, de um lado para o outro. O centro
+      // fica 16 mm abaixo do excesso: o pano (até 14 mm de meia altura) encosta no cordão de baixo
+      // sem subir na borda da peça.
       const ex = p.excesso?.length ? p.excesso : [{ x0: -LX, x1: LX, y: -LY }];
-      const lim = new Caminho(ex.flatMap(({ x0, x1, y }) => [naParedeEm(x0 - 0.01, y - 0.008, 0.0004), naParedeEm(x1 + 0.01, y - 0.008, 0.0004)]), { normal: [0, 0, N] });
+      const lim = new Caminho(ex.flatMap(({ x0, x1, y }) => [naParedeEm(x0 - 0.01, y - 0.016, 0.0004), naParedeEm(x1 + 0.01, y - 0.016, 0.0004)]), { normal: [0, 0, N] });
       seguirCaminho(r, 'alcool', trapo2, lim, { inclina: 0, repouso: { desloca: [-0.12, -0.08, N * 0.18] }, saida: { desloca: [0.12, -0.08, N * 0.18] } });
 
       // objetos que saem de cena durante a aplicação
       const afastados = (p.afastar || []).map(({ nome, para }) => {
-        const o = ctx.pega(nome), base = o.position.toArray();
+        const o = ctx.solta(ctx.pega(nome)), base = o.position.toArray();
         // os deslocamentos estão no mundo; o pai do objeto pode ter escala ou giro: cada posição
         // acumulada é convertida para as coordenadas do pai
         const w = o.getWorldPosition(new THREE.Vector3()), passos = [];
@@ -162,16 +169,21 @@ export function demoDeFixacao(p) {
       r.tomada('verso', 1.4);
       chegar('pano'); r.vai('pano.s', 1, 2.6, reto); terminar('pano');
       r.legenda(T.aplica);
+      const tomadaDoCordao = (i) => p.versoPorCordao?.[i];
+      if (tomadaDoCordao(0) && tomadaDoCordao(0) !== 'verso') r.tomada(tomadaDoCordao(0), 1.0);
       chegar('pistola');
       sCordao.forEach(([, s1], i) => {
         r.vai('pistola.s', s1, Math.max(0.9, (s1 - sCordao[i][0]) * 12), reto);
-        if (i < sCordao.length - 1) r.vai('pistola.s', sCordao[i + 1][0], 0.7);
+        if (i < sCordao.length - 1) {
+          if (tomadaDoCordao(i + 1) && tomadaDoCordao(i + 1) !== tomadaDoCordao(i)) r.tomada(tomadaDoCordao(i + 1), 1.2);
+          r.vai('pistola.s', sCordao[i + 1][0], 0.7);
+        }
       });
       terminar('pistola');
       r.tomada('fora', 1.3).legenda(T.junta);
       r.cura(0);
       r.vai('peca.rot', [0, 0, 0], 1.6).tomada('perto', 1.4);
-      r.vai('peca.pos', [CX, CY, CZ + N * (p.folga + 0.012)], 1.0).anima('excesso', 1, 0.5).vai('peca.pos', colada, 0.5).espera(1.2);
+      r.vai('peca.pos', [CX, CY, ZP + N * (p.folga + 0.012)], 1.0).anima('excesso', 1, 0.5).vai('peca.pos', colada, 0.5).espera(1.2);
       r.legenda(T.excesso);
       chegar('alcool'); r.vai('alcool.s', 1, 2.2, reto); terminar('alcool');
       r.legenda(T.cura[0]).cura(1).vai('cura', 1, 3);
@@ -196,10 +208,10 @@ export function demoDeFixacao(p) {
         let feito = 0;
         cordoes.forEach((m, i) => { const f = fracao(s, sCordao[i]); m.userData.mostrar(0, f); feito += f / cordoes.length; });
         arma.userData.apertar(feito);
-        // Achatamento: com a peça de frente para a parede, o vão entre o verso e a parede é
-        // N·(z do pivô − CZ). Abaixo da altura do cordão, a altura passa a ser o vão e a largura
+        // Achatamento: com a peça de frente para a parede, o vão entre o verso e a face da parede é
+        // N·(z do pivô − ZP). Abaixo da altura do cordão, a altura passa a ser o vão e a largura
         // cresce na mesma proporção (a seção mantém a área).
-        const vao = N * (pivo.position.z - CZ);
+        const vao = N * (pivo.position.z - ZP);
         const k = Math.max(0.05, Math.min(1, vao / ALT));
         for (const m of cordoes) m.scale.set(1 / k, 1, k);
         // excesso: aparece ao pressionar e some atrás do pano com álcool (que anda da esquerda,

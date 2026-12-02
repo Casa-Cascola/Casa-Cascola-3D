@@ -24,15 +24,16 @@ export default {
   id: 'banheiro-fita-borda', produto: 'contato-extraforte', comodo: 'banheiro',
   titulo: 'Fita de borda do gabinete',
   // Os alvos ficam no ar, na frente da borda (z > -3,33): a barreira da câmera usa a linha entre o
-  // alvo e a câmera, e um alvo dentro do gabinete puxaria a câmera para cima dele.
+  // alvo e a câmera, e um alvo dentro do gabinete puxaria a câmera para cima dele. As câmeras ficam
+  // dentro do vão livre do banheiro (x ≥ 2,25: a parede está em x = 2,15 e a folga é de 10 cm).
   tomadas: {
-    geral: { camera: [2.10, 4.05, -2.55], alvo: [2.50, 3.78, -3.28] },
-    lado: { camera: [2.12, 3.92, -2.85], alvo: [2.49, 3.80, -3.30] },
+    geral: { camera: [2.30, 4.08, -2.50], alvo: [2.50, 3.78, -3.28] },
+    lado: { camera: [2.28, 3.95, -2.80], alvo: [2.49, 3.80, -3.30] },
     cola: { camera: [2.30, 3.90, -2.98], alvo: [2.51, 3.84, -3.32] },
     sobe: { camera: [2.30, 3.96, -2.98], alvo: [2.51, 3.90, -3.32] },
     desce: { camera: [2.30, 3.82, -2.98], alvo: [2.51, 3.76, -3.32] },
     verso: { camera: [2.28, 3.92, -2.90], alvo: [2.51, 3.74, -3.16] },
-    frente: { camera: [2.20, 3.92, -2.70], alvo: [2.51, 3.78, -3.30] },
+    frente: { camera: [2.30, 3.92, -2.66], alvo: [2.51, 3.78, -3.30] },
   },
   luz: { pos: [2.45, 4.9, -2.7], forca: 6 },
 
@@ -50,11 +51,14 @@ export default {
     for (let i = 0; i < uvM.count; i++) uvM.setY(i, uvM.getY(i) * (Y1 - Y0) / (X1 - X0));
     const mdf = new THREE.Mesh(gMdf, new THREE.MeshStandardMaterial({ color: '#8f6d47', roughness: 0.95, normalMap: relevo('grao'), normalScale: new THREE.Vector2(0.45, 0.45) }));
     mdf.position.set(XM, (Y0 + Y1) / 2, ZB + 0.0002);
+    mdf.name = 'MdfCru';
     raiz.add(mdf);
     // destaque laranja na borda que recebe a cola (só na etapa "Por que usar")
-    const destaque = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0 + 0.006, Y1 - Y0 - PRESO + 0.004),
+    // (o topo fica 1 mm abaixo de Y1: acima da borda começa o mármore da bancada)
+    const destaque = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0 + 0.006, LT + 0.002),
       new THREE.MeshBasicMaterial({ color: '#f47216', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
-    destaque.position.set(XM, Y0 + PRESO + (Y1 - Y0 - PRESO) / 2, ZB + 0.0012);
+    destaque.position.set(XM, Y1 - 0.001 - (LT + 0.002) / 2, ZB + 0.0012);
+    destaque.name = 'Destaque';
     destaque.renderOrder = 3;
     raiz.add(destaque);
 
@@ -66,14 +70,14 @@ export default {
     for (let k = 0; k < K; k++) for (let j = 0; j < 4; j++) { const a = k * 4 + j, b = k * 4 + (j + 1) % 4, c = a + 4, d = b + 4; idx.push(a, b, c, b, d, c); }
     const gFita = new THREE.BufferGeometry();
     gFita.setAttribute('position', new THREE.BufferAttribute(pos, 3)); gFita.setIndex(idx);
-    const fita = new THREE.Mesh(gFita, matFita); fita.castShadow = fita.receiveShadow = true; fita.frustumCulled = false;
+    const fita = new THREE.Mesh(gFita, matFita); fita.name = 'FitaDobra'; fita.castShadow = fita.receiveShadow = true; fita.frustumCulled = false;
     // filme de cola no verso da fita (dois vértices por trecho, acompanha a dobra)
     const posF = new Float32Array((K + 1) * 2 * 3), idxF = [];
     for (let k = 0; k < K; k++) { const a = k * 2; idxF.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const gFilme = new THREE.BufferGeometry();
     gFilme.setAttribute('position', new THREE.BufferAttribute(posF, 3)); gFilme.setIndex(idxF);
     const filmeFitaMat = ctx.materia('contato-extraforte', { sobre: '#b8916a' });
-    const filmeFita = new THREE.Mesh(gFilme, filmeFitaMat.mat); filmeFita.frustumCulled = false; filmeFita.receiveShadow = true;
+    const filmeFita = new THREE.Mesh(gFilme, filmeFitaMat.mat); filmeFita.name = 'FilmeFita'; filmeFita.frustumCulled = false; filmeFita.receiveShadow = true;
     raiz.add(fita, filmeFita);
     const linha = [];                                    // ponto do verso em cada trecho: { y, z, ang }
     function dobrar(abre, largo) {
@@ -102,7 +106,9 @@ export default {
     };
 
     // ---- cola na borda do MDF: uma linha no meio, espalhada do meio para as pontas
-    const yS = Y0 + PRESO + 0.035, yE = Y1 - 0.003, yM = (yS + yE) / 2, MEIA = 0.055;
+    // A fita aberta dobra logo acima do trecho preso e fica quase deitada a partir de y ≈ 3,76
+    // (Y0 + PRESO + 0,09): a cola no MDF começa acima disso, onde o pincel alcança sem tocar a fita.
+    const yS = Y0 + PRESO + 0.105, yE = Y1 - 0.003, yM = (yS + yE) / 2, MEIA = 0.055;
     const cola = ctx.materia('contato-extraforte');      // a cola como sai da bisnaga
     const caminhoLinha = (a, b) => new Caminho([[XM, a, ZB + 0.0006], [XM, b, ZB + 0.0006]], { normal: [0, 0, 1] });
     const linhaCima = criarCordao(caminhoLinha(yM, yM + MEIA), perfilRedondo(0.0055, 0.003), cola.mat, { passo: 0.002, pontas: 'cupula', variacao: 0.12, ondula: 0.05, semente: 4 });
@@ -115,15 +121,19 @@ export default {
     // ---- produto e ferramentas
     const bis = new THREE.Group(), tubo = embalagem('contato-extraforte', 0.105, { achatar: true });
     tubo.rotation.z = Math.PI; tubo.position.y = 0.105; bis.add(tubo);   // bico na origem, corpo para +Y
-    const trincha = pincel(0.016), rolo = rolete(0.014, 0.012), taco = lixa(0.016, 0.05), trapo = pano('#f2efe4', 0.02);
+    // pincel de 14 mm: com as cerdas abertas pela pressão ele cobre a borda de 18 mm sem passar
+    // para a porta do gabinete, que fica encostada nela (x > 2,518)
+    const trincha = pincel(0.014), rolo = rolete(0.014, 0.012), taco = lixa(0.016, 0.05), trapo = pano('#f2efe4', 0.02);
     bis.name = 'Bisnaga'; trincha.name = 'Pincel'; rolo.name = 'Rolete'; taco.name = 'Lixa'; trapo.name = 'Pano';
     raiz.add(bis, trincha, rolo, taco, trapo);
-    // a bisnaga espera deitada em cima da bancada
-    const BANCADA = 4.08, NA_BANCADA = { pos: [2.62, BANCADA + 0.013, -3.52], rot: girar([0.87, 0, 0.5], [0, 1, 0]) };
+    // a bisnaga espera deitada em cima da bancada, atrás da planta (as folhas ocupam x de 2,65 a
+    // 2,74 e z de -3,50 a -3,42, até y = 4,27)
+    const BANCADA = 4.08, NA_BANCADA = { pos: [2.62, BANCADA + 0.013, -3.62], rot: girar([0.87, 0, 0.5], [0, 1, 0]) };
     const BIS_APLICA = girar([0.15, 0.45, 1], [1, 0, 0]);          // bico na borda, corpo para a frente e para cima
     r.objeto('bis', bis, NA_BANCADA);
-    // pincel: cerdas na superfície, cabo para trás do movimento (ângulo i) e um pouco para a direita
-    const giroPincel = (n, m, i = 0.62) => girar([n[0] * Math.cos(i) - m[0] * Math.sin(i) + 0.2, n[1] * Math.cos(i) - m[1] * Math.sin(i), n[2] * Math.cos(i) - m[2] * Math.sin(i)], m);
+    // pincel: cerdas na superfície, cabo para trás do movimento (ângulo i) e um pouco para a
+    // esquerda (-x): do lado direito da borda fica a porta do gabinete
+    const giroPincel = (n, m, i = 0.62) => girar([n[0] * Math.cos(i) - m[0] * Math.sin(i) - 0.15, n[1] * Math.cos(i) - m[1] * Math.sin(i), n[2] * Math.cos(i) - m[2] * Math.sin(i)], m);
     const SOBE = giroPincel([0, 0, 1], [0, 1, 0]), DESCE = giroPincel([0, 0, 1], [0, -1, 0]);
     const ESPERA = [2.3, 4.6, -2.95];
     r.objeto('pincel', trincha, { pos: ESPERA, rot: SOBE, vis: false });
@@ -141,20 +151,24 @@ export default {
     r.tomada('verso', 1.6).legenda('Lixe o verso da fita de borda e limpe a poeira.');
     r.vai('ferramenta', 1, 0.01).anima('lixa', 1, 2.6, reto).espera(2.6).vai('ferramenta', 2, 0.01).anima('limpa', 1, 1.8, reto).espera(1.8).vai('ferramenta', 0, 0.01);
     r.tomada('cola', 1.4).legenda('Aplique a Extraforte nas duas partes. Faça uma linha no meio da borda do MDF.');
-    // a bisnaga sai da bancada, passa na frente dela (z > -3,33) e chega à borda pela frente
-    const FRENTE = ZB + 0.16;
-    r.vai('bis.pos', [NA_BANCADA.pos[0], BANCADA + 0.1, NA_BANCADA.pos[2]], 0.5).anima('bis.rot', BIS_APLICA, 1.2).vai('bis.pos', [XM, BANCADA + 0.1, FRENTE], 0.7);
+    // a bisnaga sobe, anda para -x até x = XM (longe das folhas), vem para a frente da bancada
+    // (z > -3,33) e chega à borda pela frente
+    const FRENTE = ZB + 0.16, ACIMA = BANCADA + 0.1;
+    r.vai('bis.pos', [NA_BANCADA.pos[0], ACIMA, NA_BANCADA.pos[2]], 0.5).vai('bis.pos', [XM, ACIMA, NA_BANCADA.pos[2]], 0.4);
+    r.anima('bis.rot', BIS_APLICA, 1.2).vai('bis.pos', [XM, ACIMA, FRENTE], 0.7);
     r.vai('bis.pos', [XM, yM - MEIA, FRENTE], 0.5).vai('bis.pos', [XM, yM - MEIA, ZB + 0.0035], 0.4);
     r.anima('aperta', 1, 0.4).anima('bisS', 1, 2.4, reto).vai('bis.pos', [XM, yM + MEIA, ZB + 0.0035], 2.4, reto).vai('aperta', 0, 0.3);
-    r.vai('bis.pos', [XM, yM + MEIA, FRENTE], 0.4).vai('bis.pos', [XM, BANCADA + 0.1, FRENTE], 0.5).anima('bis.rot', NA_BANCADA.rot, 1.2);
-    r.vai('bis.pos', [NA_BANCADA.pos[0], BANCADA + 0.1, NA_BANCADA.pos[2]], 0.7).vai('bis.pos', NA_BANCADA.pos, 0.4);
+    r.vai('bis.pos', [XM, yM + MEIA, FRENTE], 0.4).vai('bis.pos', [XM, ACIMA, FRENTE], 0.5).anima('bis.rot', NA_BANCADA.rot, 1.2);
+    r.vai('bis.pos', [XM, ACIMA, NA_BANCADA.pos[2]], 0.7).vai('bis.pos', [NA_BANCADA.pos[0], ACIMA, NA_BANCADA.pos[2]], 0.4).vai('bis.pos', NA_BANCADA.pos, 0.4);
     r.legenda('Com o pincel, espalhe uma demão fina, do meio para as pontas.');
     r.mostra('pincel').vai('pincel.pos', [XM, yM, ZB + 0.06], 1.2).vai('pincel.pos', [XM, yM, ZB + 0.0007], 0.3);
     r.tomada('sobe', 1.8, true).anima('mA', 1, 1.8, reto).vai('pincel.pos', [XM, yE - 0.002, ZB + 0.0007], 1.8, reto);
     // volta ao meio afastado da borda (a bancada fica logo acima: o pincel não sobe)
     r.tomada('cola', 1).vai('pincel.pos', [XM, yE - 0.01, ZB + 0.05], 0.35).anima('pincel.rot', DESCE, 0.6).vai('pincel.pos', [XM, yM, ZB + 0.05], 0.45).vai('pincel.pos', [XM, yM, ZB + 0.0007], 0.3);
     r.tomada('desce', 1.8, true).anima('mB', 1, 1.8, reto).vai('pincel.pos', [XM, yS + 0.002, ZB + 0.0007], 1.8, reto);
-    r.vai('pincel.pos', [XM - 0.02, yS + 0.06, ZB + 0.08], 0.7);
+    // sai de lado (-x, para fora da largura da fita, rente à borda) e só depois se afasta: a fita
+    // aberta fica inclinada por cima do pincel
+    r.vai('pincel.pos', [X0 - 0.03, yS + 0.002, ZB + 0.012], 0.4).vai('pincel.pos', [X0 - 0.03, yS + 0.06, ZB + 0.08], 0.5);
     r.tomada('verso', 1.4).legenda('Passe uma demão com o pincel no verso da fita, também do meio para as pontas.');
     r.vai('noVerso', 1, 0.01).anima('vA', 1, 1.8, reto).espera(1.8).anima('vB', 1, 1.8, reto).espera(1.8).vai('noVerso', 0, 0.01);
     r.vai('pincel.pos', [XM - 0.12, 4.05, -3.0], 0.8).vai('pincel.pos', ESPERA, 0.6).mostra('pincel', false);
@@ -211,7 +225,9 @@ export default {
       filmeFita.visible = va > 0 || vb > 0;
       if (v('noVerso') > 0.5) {
         const subA = vb === 0, k = subA ? mistura(kM, kE, va) : mistura(kM, kS, vb);
-        const m = noVersoDaFita(trincha, k, subA ? 1 : -1, 0.6);
+        // nas duas passadas o cabo fica inclinado para o lado da ponta da fita (inclinação negativa
+        // quando anda para a ponta): do outro lado ficam a dobra da fita e a borda do MDF
+        const m = noVersoDaFita(trincha, k, subA ? 1 : -1, subA ? -0.5 : 0.6);
         curvar(dW.set(...m), 1);
       } else curvar(naBorda ? (a > 0 && a < 1 ? subindo : descendo) : parado, naBorda ? 1 : 0);
       trincha.userData.molhar(Math.min(1, (a + b) * 3), '#cfa95e');

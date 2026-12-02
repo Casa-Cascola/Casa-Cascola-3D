@@ -94,8 +94,10 @@ const g = THREE.MathUtils.degToRad(
       const u2 = eixo.clone().cross(U1).normalize();
       return { eixo: eixo.toArray(), lado: U1.clone().multiplyScalar(Math.cos(g)).addScaledVector(u2, Math.sin(g)).toArray() };
     };
-    // sai subindo e vindo para o banheiro (recuar pelo eixo, embaixo, entraria no gabinete)
-    seguirCaminho(r, 'pistola', arma, caminhoFerramenta, { afasta: 0.006, repouso: { recua: 0.24 }, saida: { desloca: [0.03, 0.32, 0.3] }, fixo: posePistola });
+    // sai subindo e vindo para o banheiro (recuar pelo eixo, embaixo, entraria no gabinete). O vidro
+    // fixo do box começa em x = 3,912, logo depois da junta (x = 3,898): a saída anda 1 cm para -x,
+    // para o bico não entrar no vidro (mais que isso, o corpo chegaria à lateral do gabinete, x = 3,60).
+    seguirCaminho(r, 'pistola', arma, caminhoFerramenta, { afasta: 0.006, repouso: { recua: 0.24 }, saida: { desloca: [-0.01, 0.32, 0.3] }, fixo: posePistola });
     for (const n of ['pano', 'pistola', 'alisa']) r.inicio(n + '.vis', 0);
     for (const [k, v] of Object.entries({ cura: 0, fitaA: 0, fitaB: 0, tiraA: 0, tiraB: 0, rolo: 0, faixa: 0, 'faixa.frente': 0 })) r.inicio(k, v);
 
