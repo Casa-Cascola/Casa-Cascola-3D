@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { $, $$, estado, produtoPorId } from '../util.js';
 import { preencher } from '../html.js';
 import { entrar, objetoDoComodo, vistaDe, luzDeTrabalho, sombraNasAssadas } from '../interior.js';
-import { Roteiro, mistura } from './motor.js';
+import { Roteiro, mistura, suave } from './motor.js';
 import { MATERIA, criarMateria } from './materia.js';
 import { carregarRotulos, carregarFerramentas } from './pecas.js';
 import { carregarGlb } from '../modelo.js';
@@ -33,6 +33,20 @@ function tomadaDe(def, nome) {
   const t = def.tomadas[nome], c = tres?.renderer.domElement;
   return t?.retrato && c && c.clientWidth < c.clientHeight ? t.retrato : t;
 }
+
+// Enquadramento do roteiro no instante t ({ camera, alvo }): a tomada em curso e, enquanto o voo
+// dela não termina, a mistura com a tomada anterior (linear nas tomadas `reto`, suave nas outras,
+// como em cena.voar). Antes da primeira tomada vale a `geral`.
+function enquadramentoEm(eu, t) {
+  const lista = eu.r.tomadas, tm = eu.r.ultima(lista, t);
+  if (!tm) return tomadaDe(eu.def, 'geral');
+  const i = lista.indexOf(tm), destino = tomadaDe(eu.def, tm.nome);
+  if (i === 0 || t >= tm.t + tm.dur) return destino;
+  const de = tomadaDe(eu.def, lista[i - 1].nome), f = Math.max(0, (t - tm.t) / tm.dur), k = tm.reto ? f : suave(f);
+  return { camera: mistura(de.camera, destino.camera, k), alvo: mistura(de.alvo, destino.alvo, k) };
+}
+// Depois que a pessoa solta a câmera, quanto tempo (ms) até ela voltar para o roteiro
+const VOLTA_AO_ROTEIRO = 4000, VOO_DE_VOLTA = 1.4;
 
 // As demonstrações de um produto (no cômodo `comodo`, ou em todos se for null), na ordem da lista.
 export const demosDe = (produto, comodo) => Object.values(DEMOS).filter((d) => d.produto === produto && (!comodo || d.comodo === comodo));
@@ -115,9 +129,6 @@ function montar(eu, grupo) {
   const { scene } = tres, def = eu.def;
   const raiz = new THREE.Group();
   raiz.name = 'Demo';
-  // o que fica dentro da raiz (ferramentas e as peças do cômodo que a demonstração move, presas
-  // num pivô) não empurra a câmera: a barreira de cena.js ignora os descendentes deste grupo
-  raiz.userData.foraDaBarreira = true;
   scene.add(raiz);
   eu.raiz = raiz; eu.grupo = grupo;
 
@@ -176,14 +187,6 @@ function montar(eu, grupo) {
       return p;
     },
     materia: (idProduto, extra) => criarMateria(idProduto, extra),
-    // Marca um objeto do cômodo que a demonstração move fora de um pivô (r.objeto direto nele):
-    // enquanto a demonstração está aberta, ele não empurra a câmera (userData.foraDaBarreira, lido
-    // pela barreira de cena.js). A marca sai ao fechar.
-    solta(o) {
-      o.userData.foraDaBarreira = true;
-      eu.desfazer.push(() => { delete o.userData.foraDaBarreira; });
-      return o;
-    },
   };
   scene.updateMatrixWorld(true);
   def.montar(ctx);
@@ -269,7 +272,8 @@ export function ir(t, pulo = false) {
   if (tomada && (tomada !== m.tomada || pulo)) {
     m.tomada = tomada;
     const destino = { ...tomadaDe(eu.def, tomada.nome), exato: true };
-    const mexeu = performance.now() - cena.ultimoToque() < 6000;   // quem está girando a câmera não é interrompido
+    // quem está girando a câmera não é interrompido (a volta ao roteiro cuida disso depois)
+    const mexeu = cena.segurando() || performance.now() - cena.ultimoToque() < VOLTA_AO_ROTEIRO;
     if (pulo) {
       // chegou aqui de um salto: a câmera vai direto para onde estaria neste instante
       const i = r.tomadas.indexOf(tomada), f = tomada.reto && i > 0 ? Math.min(1, (eu.t - tomada.t) / tomada.dur) : 1;
@@ -278,6 +282,7 @@ export function ir(t, pulo = false) {
       if (f < 1 && eu.tocando) cena.voar(destino, tomada.dur * (1 - f), true);
     } else if (!mexeu) cena.voar(destino, tomada.dur, tomada.reto);
   }
+  seguirRoteiro(eu, pulo);
   let primeiroNovo = null;
   for (const c of eu.chips || []) {
     c.el.classList.toggle('is-aceso', c.tempos[0] <= eu.t + 1e-6);
@@ -294,6 +299,34 @@ export function ir(t, pulo = false) {
   elTempo?.style.setProperty('--feito', (eu.t / r.dur * 100).toFixed(2) + '%');   // parte já vista da linha do tempo
   const fim = eu.t >= r.dur - 0.01;
   if (elTocar) { elTocar.dataset.estado = fim ? 'fim' : eu.tocando ? 'tocando' : 'pausado'; elTocar.setAttribute('aria-label', fim ? 'Repetir' : eu.tocando ? 'Pausar' : 'Continuar'); }
+}
+
+// Câmera de quem mexeu durante a demonstração:
+// 1. O foco acompanha a demonstração: a cada quadro, o alvo do roteiro anda `d` desde o quadro
+//    anterior, e alvo e câmera andam o mesmo `d` (cena.mover). O ângulo e a distância que a pessoa
+//    escolheu ficam; se a ferramenta desce (box), a câmera desce junto.
+// 2. Volta ao roteiro: com a demonstração tocando, VOLTA_AO_ROTEIRO ms depois do último toque a
+//    câmera voa até o enquadramento do roteiro no instante em que o voo termina. Se nesse instante
+//    a tomada ainda está andando em linha reta (`reto`), ela continua até o fim dessa tomada.
+// m.alvo: alvo do roteiro no quadro anterior; m.toque: último toque já visto; m.fora: a câmera saiu
+// do roteiro por causa de um toque.
+function seguirRoteiro(eu, pulo) {
+  const m = eu.marcas, r = eu.r;
+  const roteiro = enquadramentoEm(eu, eu.t);
+  if (m.alvo && !pulo) cena.mover(roteiro.alvo.map((v, i) => v - m.alvo[i]));
+  m.alvo = roteiro.alvo;
+
+  const toque = cena.ultimoToque();
+  if (m.toque === undefined || pulo) { m.toque = toque; m.fora = false; }
+  else if (toque !== m.toque) { m.toque = toque; m.fora = true; }
+  if (!m.fora || !eu.tocando || cena.segurando() || cena.emVoo() || performance.now() - toque < VOLTA_AO_ROTEIRO) return;
+  m.fora = false;
+  const chegada = Math.min(r.dur, eu.t + VOO_DE_VOLTA);
+  cena.voar({ ...enquadramentoEm(eu, chegada), exato: true }, VOO_DE_VOLTA).then((chegou) => {
+    if (!chegou || atual !== eu || !eu.tocando) return;
+    const tm = r.ultima(r.tomadas, eu.t);
+    if (tm?.reto && eu.t < tm.t + tm.dur) cena.voar({ ...tomadaDe(eu.def, tm.nome), exato: true }, tm.t + tm.dur - eu.t, true);
+  });
 }
 
 // botão tocar/pausar (no fim, recomeça)
@@ -314,4 +347,4 @@ export function irParaEtapa(id) {
 }
 
 // para testes e para abrir direto num instante: window.__demo.ir(12.5)
-if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })) };
+if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })), tocar: () => { if (atual) atual.tocando = true; } };

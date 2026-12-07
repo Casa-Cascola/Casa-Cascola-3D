@@ -135,7 +135,7 @@ export function demoDeFixacao(p) {
 
       // objetos que saem de cena durante a aplicação
       const afastados = (p.afastar || []).map(({ nome, para }) => {
-        const o = ctx.solta(ctx.pega(nome)), base = o.position.toArray();
+        const o = ctx.pega(nome), base = o.position.toArray();
         // os deslocamentos estão no mundo; o pai do objeto pode ter escala ou giro: cada posição
         // acumulada é convertida para as coordenadas do pai
         const w = o.getWorldPosition(new THREE.Vector3()), passos = [];

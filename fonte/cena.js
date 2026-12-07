@@ -230,15 +230,16 @@ export function iniciarCena(canvas, { aoProgresso }) {
     voo?.chegou(false);
     voo = null;
     camera.position.copy(d.pos); controles.target.copy(d.alvo); camera.lookAt(d.alvo);
-    distSuave = null;
-    valida = null;
     aoMudarModo();
     precisaDesenhar = true;
   }
 
   // ---- passeio automático na abertura: balanço lento em volta da casa
-  let ultimoToque = 0;
-  controles.addEventListener('start', () => { ultimoToque = performance.now(); voo?.chegou(false); voo = null; controles.enabled = true; });
+  // ultimoToque: instante (ms) do último começo ou fim de toque na câmera; segurando: dedo/botão
+  // ainda na tela (entre os eventos 'start' e 'end' dos controles)
+  let ultimoToque = 0, segurando = false;
+  controles.addEventListener('start', () => { ultimoToque = performance.now(); segurando = true; voo?.chegou(false); voo = null; controles.enabled = true; });
+  controles.addEventListener('end', () => { ultimoToque = performance.now(); segurando = false; });
   let base = null;
 
   // Chamada quando o site troca entre 'abertura', 'explorar' e 'demo'.
@@ -250,81 +251,101 @@ export function iniciarCena(canvas, { aoProgresso }) {
     base = null;
   }
 
-  // ---- barreira: dentro de um cômodo a câmera não atravessa as paredes nem os móveis.
-  // Como o braço de câmera de um jogo: se a parede ou um móvel fica entre o alvo e a câmera,
-  // a câmera chega para a frente, no mesmo alinhamento (continua olhando para o mesmo ponto).
-  // A posição "desejada" volta depois do desenho, para o giro e a pinça continuarem de onde estavam.
+  // ---- barreira: dentro de um cômodo a câmera não sai do vão livre do cômodo (a caixa).
+  // A posição pedida pelos controles é presa na caixa componente a componente (clamp): quando o giro
+  // leva a câmera para fora, ela desliza rente à parede e continua olhando para o alvo. O clamp é
+  // uma função contínua da posição, então a câmera nunca dá salto nem para no meio do giro.
+  // Os móveis não seguram a câmera: os que ficam entre a câmera e o alvo (ou em volta da lente)
+  // ficam transparentes enquanto atrapalham (esmaecer). A posição "desejada" volta depois do
+  // desenho, para o giro e a pinça continuarem de onde estavam.
   let barreira = null;
-  let distSuave = null;
-  const desejada = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
-  // última posição livre da câmera (sem parede nem móvel entre ela e o alvo) e o alvo daquele momento
-  let valida = null;
-  const validaAlvo = new THREE.Vector3();
+  const desejada = new THREE.Vector3(), _d = new THREE.Vector3();
   const raio = new THREE.Raycaster();
   // caixa = [x0, y0, z0, x1, y1, z1] (o vão livre do cômodo, em metros);
-  // obstaculos = malhas que a câmera não atravessa; folga = distância mínima até a parede
+  // obstaculos = malhas que podem ficar transparentes; folga = distância mínima até a parede
   function limitar(def) {
+    soltarEsmaecidos();
     barreira = def ? {
       caixa: new THREE.Box3(new THREE.Vector3(def.caixa[0], def.caixa[1], def.caixa[2]), new THREE.Vector3(def.caixa[3], def.caixa[4], def.caixa[5])).expandByScalar(-(def.folga ?? 0.1)),
-      obstaculos: def.obstaculos || [], margem: def.margem ?? 0.07,
+      obstaculos: def.obstaculos || [],
+      caixas: new Map(),   // malha -> { caixa no mundo, matriz com que foi calculada }
     } : null;
-    distSuave = null;
-    valida = null;
     precisaDesenhar = true;
   }
-  // Diz se a malha `o` bloqueia a câmera. Não bloqueia: um objeto escondido (visible = false nele
-  // ou num pai; o Raycaster testa as malhas mesmo invisíveis) e o que está dentro de um grupo
-  // marcado com userData.foraDaBarreira (as peças que uma demonstração está movendo).
+  // Diz se a malha `o` pode atrapalhar a vista: só se está visível (visible = true nela e em todos
+  // os pais; o Raycaster testa as malhas mesmo invisíveis). Os obstáculos são só malhas do cômodo:
+  // as ferramentas das demonstrações nunca ficam transparentes, as peças do cômodo que uma
+  // demonstração move (presas num pivô) ficam.
   function bloqueia(o) {
-    for (let p = o; p; p = p.parent) if (!p.visible || p.userData.foraDaBarreira) return false;
+    for (let p = o; p; p = p.parent) if (!p.visible) return false;
     return true;
   }
-  // Até onde a câmera pode ir, a partir do alvo, na direção `dir` (unitária)
-  function distanciaLivre(origem, dir, dist) {
-    const b = barreira.caixa;
-    let t = dist;
-    for (const k of ['x', 'y', 'z']) {
-      if (dir[k] > 1e-9) t = Math.min(t, (b.max[k] - origem[k]) / dir[k]);
-      else if (dir[k] < -1e-9) t = Math.min(t, (b.min[k] - origem[k]) / dir[k]);
-    }
-    let teto = Infinity;   // nunca passa do primeiro móvel, nem quando ele está colado no alvo
-    if (barreira.obstaculos.length) {
-      raio.set(origem, dir);
-      raio.near = 0; raio.far = t + barreira.margem;
-      const toque = raio.intersectObjects(barreira.obstaculos, false).find((h) => bloqueia(h.object));
-      if (toque) { t = Math.min(t, toque.distance - barreira.margem); teto = toque.distance - 0.01; }
-    }
-    return Math.max(0.005, Math.min(teto, Math.max(0.05, t)));
+  function prenderCamera() {
+    camera.position.clamp(barreira.caixa.min, barreira.caixa.max);
+    camera.lookAt(controles.target);
   }
-  // Trava do giro: quando a pessoa gira ou afasta a câmera e a nova posição fica atrás de uma parede
-  // ou de um móvel, a câmera volta para a última posição livre (o giro para no obstáculo). Sem isso
-  // a barreira (prenderCamera) puxaria a câmera para a frente do obstáculo, colada no alvo.
-  // Só vale com o mesmo alvo: depois de um voo ou de um enquadramento a referência recomeça, e se
-  // ainda não há posição livre a barreira continua cuidando do enquadramento.
-  function travarGiro() {
-    _o.copy(controles.target).clamp(barreira.caixa.min, barreira.caixa.max);
-    _d.subVectors(camera.position, _o);
-    const dist = _d.length();
-    if (dist < 1e-6) return;
-    _d.divideScalar(dist);
-    const livre = distanciaLivre(_o, _d, dist) >= dist - 0.002;
-    const mesmoAlvo = valida && validaAlvo.distanceToSquared(controles.target) < 1e-8;
-    if (livre) { valida = (valida || new THREE.Vector3()).copy(camera.position); validaAlvo.copy(controles.target); }
-    else if (mesmoAlvo) { camera.position.copy(valida); camera.lookAt(controles.target); }
+
+  // ---- móveis transparentes
+  // esmaecidos: malha -> { orig: material original, mats: cópias transparentes, opac: opacidade
+  // original de cada cópia, k: fator atual (1 = normal, ESMAECIDO = transparente) }
+  const ESMAECIDO = 0.16, VEL_ESMAECER = 5;   // fator mínimo; quanto o fator anda por segundo
+  const esmaecidos = new Map();
+  const atrapalham = new Set(), _caixa = new THREE.Box3();
+  // caixa da malha no mundo, recalculada só quando a matriz dela muda (peça movida pela demonstração)
+  function caixaDe(o) {
+    let c = barreira.caixas.get(o);
+    if (!c) { c = { caixa: new THREE.Box3(), matriz: new THREE.Matrix4() }; barreira.caixas.set(o, c); c.matriz.elements[0] = NaN; }
+    if (!c.matriz.equals(o.matrixWorld)) { c.caixa.setFromObject(o); c.matriz.copy(o.matrixWorld); }
+    return c.caixa;
   }
-  function prenderCamera(dt) {
-    _o.copy(controles.target).clamp(barreira.caixa.min, barreira.caixa.max);   // o alvo pode estar encostado na parede
-    _d.subVectors(camera.position, _o);
+  // Junta em `atrapalham` as malhas que cortam o segmento câmera → alvo (até 4 cm antes do alvo,
+  // que fica no ar, perto da peça) e as que envolvem a lente (caixa da malha, aumentada 8 cm,
+  // contendo a câmera: uma lateral de móvel colada na lente tamparia meia tela).
+  function procurarAtrapalhando() {
+    atrapalham.clear();
+    if (!barreira.obstaculos.length) return;
+    _d.subVectors(controles.target, camera.position);
     const dist = _d.length();
-    if (dist < 1e-6) return;
-    _d.divideScalar(dist);
-    const livre = Math.min(dist, distanciaLivre(_o, _d, dist));
-    // encolhe na hora (não deixa ver através); volta a se afastar aos poucos (não dá tranco)
-    distSuave = distSuave == null || livre < distSuave ? livre : Math.min(livre, distSuave + 2.2 * dt);
-    if (distSuave < dist - 1e-4) {
-      camera.position.copy(_o).addScaledVector(_d, distSuave);
-      camera.lookAt(controles.target);
+    if (dist > 0.05) {
+      raio.set(camera.position, _d.divideScalar(dist));
+      raio.near = 0; raio.far = dist - 0.04;
+      for (const h of raio.intersectObjects(barreira.obstaculos, false)) if (bloqueia(h.object)) atrapalham.add(h.object);
     }
+    for (const o of barreira.obstaculos) {
+      if (atrapalham.has(o) || !bloqueia(o)) continue;
+      if (_caixa.copy(caixaDe(o)).expandByScalar(0.08).containsPoint(camera.position)) atrapalham.add(o);
+    }
+  }
+  // Leva o fator de cada malha para ESMAECIDO (se atrapalha) ou para 1 (se não). Na primeira vez a
+  // malha ganha cópias do material com transparent = true e depthWrite = false (o que está atrás
+  // aparece através dela); quando o fator volta a 1, o material original volta para a malha.
+  function esmaecer(dt) {
+    for (const o of atrapalham) {
+      if (esmaecidos.has(o)) continue;
+      const orig = o.material, lista = Array.isArray(orig) ? orig : [orig];
+      const mats = lista.map((m) => { const c = m.clone(); c.transparent = true; c.depthWrite = false; return c; });
+      o.material = Array.isArray(orig) ? mats : mats[0];
+      esmaecidos.set(o, { orig, mats, opac: mats.map((m) => m.opacity), k: 1 });
+    }
+    for (const [o, e] of esmaecidos) {
+      // se outra parte do site trocou o material da malha nesse meio-tempo, ela deixa de ser cuidada aqui
+      if (o.material !== (Array.isArray(e.orig) ? e.mats : e.mats[0])) { e.mats.forEach((m) => m.dispose()); esmaecidos.delete(o); continue; }
+      const alvoK = atrapalham.has(o) ? ESMAECIDO : 1;
+      if (e.k === alvoK) continue;
+      e.k = alvoK < e.k ? Math.max(alvoK, e.k - VEL_ESMAECER * dt) : Math.min(alvoK, e.k + VEL_ESMAECER * dt);
+      e.mats.forEach((m, i) => { m.opacity = e.opac[i] * e.k; });
+      precisaDesenhar = true;
+      if (e.k >= 1) { o.material = e.orig; e.mats.forEach((m) => m.dispose()); esmaecidos.delete(o); }
+    }
+  }
+  // devolve na hora o material original de todas as malhas (ao sair do cômodo)
+  function soltarEsmaecidos() {
+    for (const [o, e] of esmaecidos) {
+      if (o.material === (Array.isArray(e.orig) ? e.mats : e.mats[0])) o.material = e.orig;
+      e.mats.forEach((m) => m.dispose());
+    }
+    esmaecidos.clear();
+    precisaDesenhar = true;
   }
 
   // ---- laço de desenho
@@ -363,13 +384,12 @@ export function iniciarCena(canvas, { aoProgresso }) {
         base = null;
       }
       controles.update();
-      if (barreira) travarGiro();
     }
 
     aplicarDeslocamento(false);
 
     const preso = !!barreira;
-    if (preso) { desejada.copy(camera.position); prenderCamera(dt); }
+    if (preso) { desejada.copy(camera.position); prenderCamera(); procurarAtrapalhando(); esmaecer(dt); }
     // só desenha quando algo mudou (economiza bateria no tablet)
     camera.updateMatrixWorld();
     let desenhou = false;
@@ -431,6 +451,15 @@ export function iniciarCena(canvas, { aoProgresso }) {
     aoQuadro: (fn) => ganchos.push(fn),
     aoDesenhar: (fn) => aoDesenhar.push(fn),
     ultimoToque: () => ultimoToque,
+    segurando: () => segurando,
+    // Move o alvo e a câmera juntos por `d` ([x, y, z]): o ângulo e a distância que a pessoa
+    // escolheu continuam os mesmos (usado para o foco acompanhar a demonstração)
+    mover(d) {
+      if (voo || !(d[0] || d[1] || d[2])) return;
+      _d.set(d[0], d[1], d[2]);
+      controles.target.add(_d); camera.position.add(_d);
+      precisaDesenhar = true;
+    },
     // promessa que se cumpre quando o próximo quadro tiver sido desenhado
     depoisDoDesenho: () => new Promise((ok) => { esperandoDesenho.push(ok); precisaDesenhar = true; iniciarLoop(); }),
     emVoo: () => !!voo,
