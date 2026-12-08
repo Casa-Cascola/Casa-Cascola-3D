@@ -7,8 +7,8 @@
 //
 // Sistema de coordenadas: o da casa (metros, Y para cima). A bancada (Banheiro_Bancada_Marmore,
 // x de 2,50 a 3,60, y de 3,98 a 4,08, z de -3,85 a -3,33) se apoia nas bordas de cima das duas
-// laterais do gabinete (y = 3,98; x de 2,500 a 2,518 e de 3,582 a 3,600). A parede do fundo é o
-// plano z = -3,85. A torneira fica presa na bancada, em x = 3,05.
+// laterais do gabinete suspenso (y = 3,98; x de 2,570 a 2,588 e de 3,512 a 3,530; z de -3,85 a
+// -3,39). A parede do fundo é o plano z = -3,85. A torneira fica presa na bancada, em x = 3,05.
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilRedondo, perfilCantoAlto, deslocar, faixaDaJunta } from '../cordao.js';
 import { pistola, pano, espatula, seguirCaminho, seguirCanto } from '../pecas.js';
@@ -16,8 +16,8 @@ import { reto, limita } from '../motor.js';
 
 const TOPO_LAT = 3.98, TOPO = 4.08, PAREDE = -3.85;
 const SOBE = 0.10, FOLGA = 0.002;                    // quanto a bancada sobe e a espessura final do adesivo
-const ZF = -3.37, ZT = -3.83;                        // trecho das bordas das laterais que recebe cordão
-const LATERAIS = [2.509, 3.591];                     // x do meio de cada lateral
+const ZF = -3.41, ZT = -3.83;                        // trecho das bordas das laterais que recebe cordão
+const LATERAIS = [2.579, 3.521];                     // x do meio de cada lateral
 const ALT = 0.008, LARG = 0.008;                     // cordão como sai do bico
 // juntas da bancada com a parede, dos dois lados da torneira; cada uma anda para +x, para o lado
 // do perfil (tangente × normal = +z) apontar para fora da parede, como pede o perfil de canto
@@ -101,14 +101,15 @@ export default {
     arma.name = 'Pistola'; trapo.name = 'Pano'; alisa.name = 'Alisa';
     raiz.add(arma, trapo, alisa);
     // Pistola nas bordas: pose que muda ao longo do caminho (fixo como função de s). Na lateral
-    // esquerda o corpo sai para -x (a ponta da haste, a 50 cm do bico, chega a x = 2,23,
-    // antes da parede); na direita, para +x (chega a x = 3,79, antes do vidro do box); nos
-    // dois casos sobe pouco (a bancada está 10 cm acima) e fica para a frente (+z). No trecho pelo ar
-    // na frente do gabinete (pontos 3 a 4 do caminho) o x do eixo passa de um lado para o outro.
-    // `lado` (direção do cabo) aponta para baixo.
+    // esquerda o corpo sai para -x (a ponta da haste, a 50 cm do bico, chega a x = 2,28, antes da
+    // parede); na direita, para +x (chega a x = 3,75, antes do vidro do box); nos dois casos fica
+    // para a frente (+z) e sobe só 12 % do comprimento: a bancada levantada passa 7 a 8 cm além de
+    // cada lateral (face de baixo em y = 4,08), e o berço da pistola tem de sair de baixo dela
+    // antes de subir. No trecho pelo ar na frente do gabinete (pontos 3 a 4 do caminho) o x do
+    // eixo passa de um lado para o outro. `lado` (direção do cabo) aponta para baixo.
     const pose = (s) => {
       const k = limita((s - sDe(3)) / (sDe(4) - sDe(3)));
-      return { eixo: [-0.55 + 0.95 * k, 0.3, 0.78], lado: [0, -1, 0] };
+      return { eixo: [-0.6 + 1.0 * k, 0.12, 0.79], lado: [0, -1, 0] };
     };
     seguirCaminho(r, 'pistola', arma, caminhoPistola, {
       fixo: pose, repouso: { desloca: [0.1, 0.05, 0.4] }, saida: { desloca: [0, 0.03, 0.5] },
@@ -125,7 +126,7 @@ export default {
     });
     // as duas juntas: uma pistola e uma espátula para cada lado da torneira (trilhas j0 e j1)
     const vemVai = { repouso: { desloca: [0.06, 0.16, 0.2] }, saida: { desloca: [-0.06, 0.16, 0.2] } };
-    seguirCaminho(r, 'junta0', arma2, caminhoJunta(0), { inclina: 0.35, tomba: 0.72, afasta: 0.004, cabo: 'baixo', ...vemVai });
+    seguirCaminho(r, 'junta0', arma2, caminhoJunta(0), { inclina: 0.35, tomba: 0.5, afasta: 0.004, cabo: 'baixo', ...vemVai });
     const arma3 = pistola('pl700'); arma3.name = 'Pistola3'; raiz.add(arma3);
     // a junta da direita começa ao lado da torneira (x = 3,10): com inclinação negativa o corpo da
     // pistola vai na frente do bico (para +x), longe da torneira

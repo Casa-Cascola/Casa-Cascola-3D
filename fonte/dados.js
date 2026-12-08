@@ -177,11 +177,11 @@ export const PRODUTOS = [
 //            técnica). Objetos com este campo ficam guardados aqui, mas o menu não mostra.
 export const OBJETOS = [
   { id: 'cozinha-paneleiro', produto: 'contato-tradicional', comodo: 'cozinha', nome: 'Paneleiro laminado', imagem: 'teste' },
-  { id: 'banheiro-fita-borda', produto: 'contato-extraforte', comodo: 'banheiro', nome: 'Fita de borda do gabinete', imagem: 'fita-borda', demo: 'banheiro-fita-borda' },
+  { id: 'banheiro-fita-borda', produto: 'contato-extraforte', comodo: 'banheiro', nome: 'Fita de borda da porta do gabinete', imagem: 'fita-borda', demo: 'banheiro-fita-borda' },
   { id: 'quarto-sapato', produto: 'contato-extraforte', comodo: 'quarto', nome: 'Sola do tênis', imagem: 'teste' },
   { id: 'quarto-criado', produto: 'cola-madeira', comodo: 'quarto', nome: 'Gaveta do criado-mudo', imagem: 'teste' },
   { id: 'quarto-guarda-roupa', produto: 'cola-madeira', comodo: 'quarto', nome: 'Porta do guarda-roupa', imagem: 'teste' },
-  { id: 'banheiro-gabinete', produto: 'cola-madeira', comodo: 'banheiro', nome: 'Lateral do gabinete', imagem: 'gabinete', demo: 'banheiro-gabinete' },
+  { id: 'banheiro-gabinete', produto: 'cola-madeira', comodo: 'banheiro', nome: 'Frente da gaveta do gabinete', imagem: 'gabinete', demo: 'banheiro-gabinete' },
   { id: 'cozinha-gaveta', produto: 'cola-madeira', comodo: 'cozinha', nome: 'Gaveta de MDF', imagem: 'teste' },
   { id: 'escritorio-estante', produto: 'pva-extraforte', comodo: 'escritorio', nome: 'Prateleira da estante', imagem: 'teste' },
   { id: 'cozinha-mesa', produto: 'pva-extraforte', comodo: 'cozinha', nome: 'Pé da mesa', imagem: 'teste' },

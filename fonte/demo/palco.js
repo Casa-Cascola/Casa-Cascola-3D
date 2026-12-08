@@ -10,6 +10,7 @@ import { entrar, objetoDoComodo, vistaDe, luzDeTrabalho, sombraNasAssadas } from
 import { Roteiro, mistura, suave } from './motor.js';
 import { MATERIA, criarMateria } from './materia.js';
 import { carregarRotulos, carregarFerramentas } from './pecas.js';
+import { carregarFrascos } from './frascos.js';
 import { carregarGlb } from '../modelo.js';
 import { DEMOS } from './demos.js';
 import { COMODOS3D } from './comodos.js';
@@ -90,7 +91,9 @@ export async function abrirDemo(id, { t = 0, pausado = false, direto = false } =
   cena.voar({ ...tomadaDe(def, 'geral'), exato: true }, 1.4);
 
   try {
-    const [comodo] = await Promise.all([objetoDoComodo(def.comodo), carregarRotulos(), carregarFerramentas((url) => carregarGlb(url, tres.renderer))]);
+    // def.frascos: a demonstração usa os frascos de cola PVA do Blender (frascos.js)
+    const [comodo] = await Promise.all([objetoDoComodo(def.comodo), carregarRotulos(), carregarFerramentas((url) => carregarGlb(url, tres.renderer)),
+      def.frascos ? carregarFrascos((url) => carregarGlb(url, tres.renderer)) : null]);
     if (atual !== eu) return;           // fecharam ou trocaram enquanto carregava
     montar(eu, comodo.grupo);
     montarDiferenciais(eu, produto.diferenciais || []);

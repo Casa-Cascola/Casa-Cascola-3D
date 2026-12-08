@@ -7,19 +7,20 @@
 //
 // Medidas do banheiro.glb: a placa da saboneteira (Banheiro_Saboneteira_Placa, 14 x 6 cm) fica na
 // parede do fundo do box (o cômodo do lado de z maior), centrada em x = 4,43, y = 4,11; o verso
-// dela fica no plano z = -3,85, atrás da face do azulejo (z = -3,84).
+// dela fica em z = -3,838: a face do azulejo (z = -3,84) mais 2 mm da camada de adesivo, que é
+// também onde a peça termina a demonstração (sem salto entre o começo e o fim).
 import { demoDeFixacao } from './fixacao.js';
 
 export default demoDeFixacao({
   id: 'banheiro-saboneteira', produto: 'pl600', titulo: 'Saboneteira',
   pecas: ['Banheiro_Saboneteira', 'Banheiro_Saboneteira_Placa'],
-  centro: [4.43, 4.11, -3.85], parede: -3.84, normal: 1, afasta: 0.2, folga: 0.002,
+  centro: [4.43, 4.11, -3.838], parede: -3.84, normal: 1, afasta: 0.2, folga: 0.002,
   // três cordões verticais de 4 cm no verso da placa
   cordoes: [-0.045, 0, 0.045].map((x) => ({ x, y0: -0.02, y1: 0.02 })),
   perfil: [0.006, 0.006],
-  excesso: [{ x0: -0.055, x1: 0.055, y: -0.031 }],
+  // excesso embaixo da placa (borda de baixo em y = -0,03 da peça)
+  excesso: [{ x0: -0.06, x1: 0.06, borda: -0.03 }],
   destaque: [{ x0: -0.07, x1: 0.07, y0: -0.03, y1: 0.03 }],
-  limpa: [0.06, 0.022],
   // os alvos ficam no ar, na frente da saboneteira (dentro do box)
   tomadas: {
     geral: { camera: [4.08, 4.32, -3.25], alvo: [4.42, 4.14, -3.66] },

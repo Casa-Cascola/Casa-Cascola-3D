@@ -21,9 +21,9 @@ export default demoDeFixacao({
   // da câmera a pistola tamparia a peça). Os dois primeiros pontos são da canopla de x = 3,65
   // (câmera em x menor, versoE); os dois últimos, da de x = 3,15 (câmera em x maior, verso).
   versoPorCordao: ['versoE', 'versoE', 'verso', 'verso'],
-  excesso: [{ x0: -0.262, x1: -0.238, y: -0.0235 }, { x0: 0.238, x1: 0.262, y: -0.0235 }],
+  // excesso embaixo de cada canopla (redonda, raio de 22 mm, centro em x = ±0,25 da peça)
+  excesso: [{ arco: [-0.25, 0, 0.022], a0: -140, a1: -40 }, { arco: [0.25, 0, 0.022], a0: -140, a1: -40 }],
   destaque: [{ x0: -0.272, x1: -0.228, y0: -0.022, y1: 0.022 }, { x0: 0.228, x1: 0.272, y0: -0.022, y1: 0.022 }],
-  limpa: [0.26, 0.02],
   afastar: [{ nome: 'Banheiro_Toalha', para: [[0, 0.04, -0.25], [0, 0.95, 0]] }],
   // os alvos ficam no ar, na frente da toalha e da peça (a barreira da câmera usa a linha alvo-câmera)
   tomadas: {

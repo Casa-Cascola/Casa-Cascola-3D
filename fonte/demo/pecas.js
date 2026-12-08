@@ -126,12 +126,101 @@ function trocarCartucho(g, id) {
   }
 }
 
+// O corpo do cartucho do Blender é um cilindro maciço com um rebaixo raso no fundo (o disco do fundo
+// fica a 4 mm da borda). A haste e o êmbolo, que andam para dentro do cartucho, atravessavam esse
+// disco. Esta função transforma o fundo num tubo aberto, como o cartucho de verdade:
+//   1) apaga os triângulos do disco do fundo (todos no mesmo plano y = yDisco do espaço da pistola e
+//      dentro do raio interno da borda);
+//   2) acrescenta a parede interna do tubo (cilindro de raio rDisco, de yDisco até FUNDO_TUBO metros
+//      para dentro), por onde o êmbolo corre.
+// As contas são feitas no espaço local da pistola (eixo do cartucho = Y, ponta do bico em y = 0) e
+// os vértices novos voltam para o espaço da malha pela matriz inversa. A geometria é compartilhada
+// entre as cópias: a marca userData.fundoAberto faz o trabalho uma vez só.
+// Devolve a posição y (espaço da pistola) do fundo aberto.
+const FUNDO_TUBO = 0.075;
+function abrirFundoDoCartucho(g, corpo) {
+  g.updateMatrixWorld(true);
+  const paraPistola = new THREE.Matrix4(), p = new THREE.Vector3();
+  const invG = g.matrixWorld.clone().invert();
+  let yFundo = null;
+  corpo.traverse((m) => {
+    if (!m.isMesh || /Rotulo/i.test(m.material.name)) return;
+    paraPistola.copy(invG).multiply(m.matrixWorld);
+    const geo = m.geometry;
+    if (geo.userData.fundoAberto != null) { yFundo = geo.userData.fundoAberto; return; }
+    const pos = geo.attributes.position;
+    // disco do fundo: o vértice do centro (raio ~0) mais para trás (maior y)
+    let yDisco = -Infinity;
+    for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(paraPistola); if (Math.hypot(p.x, p.z) < 1e-4 && p.y > yDisco) yDisco = p.y; }
+    if (!isFinite(yDisco)) return;
+    let rDisco = 0;
+    for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i).applyMatrix4(paraPistola); if (Math.abs(p.y - yDisco) < 4e-4) rDisco = Math.max(rDisco, Math.hypot(p.x, p.z)); }
+    // 1) geometria sem índice (cada triângulo com os seus 3 vértices) e sem os triângulos do disco
+    const solta = geo.index ? geo.toNonIndexed() : geo.clone();
+    const nomes = Object.keys(solta.attributes), sp = solta.attributes.position;
+    const fica = [];
+    for (let t = 0; t < sp.count / 3; t++) {
+      let noDisco = true;
+      for (let k = 0; k < 3; k++) {
+        p.fromBufferAttribute(sp, t * 3 + k).applyMatrix4(paraPistola);
+        if (Math.abs(p.y - yDisco) > 4e-4 || Math.hypot(p.x, p.z) > rDisco + 2e-4) { noDisco = false; break; }
+      }
+      if (!noDisco) fica.push(t);
+    }
+    // 2) parede interna: N faixas em volta do eixo, de yDisco - FUNDO_TUBO até yDisco, normal para o eixo
+    const N = 48, paraMalha = paraPistola.clone().invert(), normalMalha = new THREE.Matrix3().getNormalMatrix(paraMalha);
+    const novos = [];   // [posição (malha), normal (malha), u, v] de cada vértice novo
+    const vert = (ang, y) => {
+      const pp = new THREE.Vector3(Math.cos(ang) * rDisco, y, Math.sin(ang) * rDisco).applyMatrix4(paraMalha);
+      const nn = new THREE.Vector3(-Math.cos(ang), 0, -Math.sin(ang)).applyMatrix3(normalMalha).normalize();
+      return [pp, nn, ang / (Math.PI * 2), (yDisco - y) / FUNDO_TUBO];
+    };
+    for (let i = 0; i < N; i++) {
+      const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2, y0 = yDisco - FUNDO_TUBO, y1 = yDisco;
+      const A = vert(a0, y0), B = vert(a1, y0), C = vert(a1, y1), D = vert(a0, y1);
+      novos.push(A, C, B, A, D, C);
+    }
+    // 3) junta: atributos dos triângulos que ficam + os vértices novos (atributos que não são posição,
+    //    normal ou uv recebem zero)
+    const total = fica.length * 3 + novos.length, nova = new THREE.BufferGeometry();
+    for (const nome of nomes) {
+      const at = solta.attributes[nome], tam = at.itemSize, arr = new Float32Array(total * tam);
+      let o = 0;
+      for (const t of fica) for (let k = 0; k < 3; k++) { for (let c = 0; c < tam; c++) arr[o + c] = at.getComponent(t * 3 + k, c); o += tam; }
+      for (const [pp, nn, u, v] of novos) {
+        if (nome === 'position') arr.set([pp.x, pp.y, pp.z], o);
+        else if (nome === 'normal') arr.set([nn.x, nn.y, nn.z], o);
+        else if (nome === 'uv') arr.set([u, v], o);
+        o += tam;
+      }
+      nova.setAttribute(nome, new THREE.BufferAttribute(arr, tam));
+    }
+    nova.userData.fundoAberto = yDisco;
+    geo.copy(nova);                      // troca o conteúdo da geometria compartilhada (todas as cópias)
+    geo.computeBoundingBox(); geo.computeBoundingSphere();
+    yFundo = yDisco;
+  });
+  return yFundo;
+}
+
 function pistolaDoBlender(id = PRODUTO_DA_PISTOLA) {
   const g = pistolaBlender.clone(true);          // malhas e materiais compartilhados entre as cópias
   const peca = (nome) => g.getObjectByName(nome);
   trocarCartucho(g, id);
   const haste = peca('Pistola_Haste'), embolo = peca('Cartucho_Embolo'), gatilho = peca('Pistola_Gatilho');
   const corpo = peca('Cartucho_Corpo');
+  // fundo do cartucho aberto; o êmbolo (e a haste, encaixada atrás dele) vão para o fundo do tubo:
+  // a face de trás do êmbolo fica 0,2 mm para dentro da abertura
+  const yFundo = abrirFundoDoCartucho(g, corpo);
+  if (yFundo != null) {
+    g.updateMatrixWorld(true);
+    const invG = g.matrixWorld.clone().invert(), p = new THREE.Vector3();
+    let yTras = -Infinity;
+    const pe = embolo.isMesh ? [embolo] : []; embolo.traverse((m) => { if (m.isMesh && !pe.includes(m)) pe.push(m); });
+    for (const m of pe) { const pos = m.geometry.attributes.position, M = invG.clone().multiply(m.matrixWorld); for (let i = 0; i < pos.count; i++) yTras = Math.max(yTras, p.fromBufferAttribute(pos, i).applyMatrix4(M).y); }
+    const recua = yFundo - 0.0002 - yTras;      // metros, no eixo Y da pistola (o pai de cada peça não gira nem escala)
+    haste.position.y += recua; embolo.position.y += recua;
+  }
   const yHaste = haste.position.y, yEmbolo = embolo.position.y;
   const apertar = gatilho.userData.cascola_apertar_rad ?? -0.314;
   // a haste empurra o êmbolo para o bico enquanto o cordão sai; o gatilho bombeia
@@ -275,6 +364,7 @@ function quaternioDaBase(eixo, lado, sai) {
 }
 // liga a ferramenta ao roteiro; `pose(s, pos, quat)` diz onde ela fica no ponto s do caminho
 function ligarFerramenta(r, nome, obj, pose, repouso, saida) {
+  (r.objetos ||= new Set()).add(nome);   // a ferramenta lê nome.vis: conta como objeto ligado (conferência do roteiro)
   r.inicio(nome + '.s', 0); r.inicio(nome + '.recuo', 0); r.inicio(nome + '.livre', 1); r.inicio(nome + '.vis', 1);
   const descanso = (d, s) => {
     const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
@@ -404,7 +494,9 @@ export function rolinhoFita(largura = 0.025, raio = 0.033) {
   rolo.add(fita, tubo);
   rolo.rotation.z = Math.PI / 2;                     // eixo do torno (Y) vira o eixo X
   const giro = new THREE.Group();
-  giro.position.y = raio;
+  // o rolo apoia em cima da fita que ele vai deixando (0,5 mm acima da superfície): encostado na
+  // superfície, a parte de baixo dele atravessava o pedaço de fita que sai (plano a 0,4 mm)
+  giro.position.y = raio + 0.0005;
   giro.add(rolo);
   // o pedaço que sai do rolo e encosta na superfície
   const ponta = new THREE.Mesh(new THREE.PlaneGeometry(largura, raio * 0.9), papel);
@@ -597,7 +689,12 @@ export function sargento(maximo = 0.14, garganta = 0.07) {
   g.add(caixa(0.018, garganta + 0.012, 0.012, ferro, -0.009, garganta / 2, 0));                 // braço fixo
   g.add(cilindro(0.011, 0.011, 0.004, laranja, -0.002, 0, 0).rotateZ(Math.PI / 2));             // sapata fixa
   const movel = new THREE.Group();
-  movel.add(caixa(0.02, garganta + 0.016, 0.014, ferro, 0.038, garganta / 2, 0));               // braço móvel
+  // braço móvel: a parte de baixo (até 1 mm abaixo da barra) e a luva que abraça a barra (tampa em
+  // cima e duas paredes nos lados), com folga de 1 mm em Y e 0,5 mm em Z: a barra (20 x 6 mm) corre
+  // por dentro da luva sem tocar nela
+  movel.add(caixa(0.02, garganta - 0.003, 0.014, ferro, 0.038, (garganta - 0.019) / 2, 0));       // braço móvel
+  movel.add(caixa(0.02, 0.003, 0.014, ferro, 0.038, garganta + 0.0125, 0));                        // luva: tampa
+  for (const lado of [-1, 1]) movel.add(caixa(0.02, 0.022, 0.0035, ferro, 0.038, garganta, lado * 0.00525));   // luva: paredes
   movel.add(cilindro(0.004, 0.004, 0.085, ACO(), 0.0445, 0, 0, 12).rotateZ(Math.PI / 2));       // fuso (começa atrás da sapata)
   movel.add(cilindro(0.011, 0.011, 0.004, laranja, 0.002, 0, 0).rotateZ(Math.PI / 2));          // sapata móvel
   movel.add(cilindro(0.01, 0.012, 0.06, laranja, 0.112, 0, 0, 14).rotateZ(Math.PI / 2));        // manopla

@@ -62,6 +62,7 @@ export class Roteiro {
   // Liga um objeto 3D: a posição, a rotação (Euler XYZ, em radianos), a escala e a
   // visibilidade dele passam a vir das trilhas `nome.pos`, `nome.rot`, `nome.esc`, `nome.vis`.
   objeto(nome, obj, { pos, rot, vis } = {}) {
+    (this.objetos ||= new Set()).add(nome);
     this.inicio(nome + '.pos', pos || obj.position.toArray());
     this.inicio(nome + '.rot', rot || [obj.rotation.x, obj.rotation.y, obj.rotation.z]);
     this.inicio(nome + '.esc', obj.scale.toArray());
@@ -86,6 +87,16 @@ export class Roteiro {
 
   // Depois de montar: ordena os trechos e encadeia o valor de partida de cada um.
   fecha() {
+    // Conferência do roteiro: (1) trilhas de posição/rotação/escala/visibilidade cujo nome não foi
+    // ligado a nenhum objeto com r.objeto (o movimento não chega a peça nenhuma); (2) objetos
+    // ligados escondidos que nunca recebem r.mostra (a peça nunca aparece). Os dois casos
+    // aparecem como aviso no console.
+    const objetos = this.objetos || new Set();
+    const soltas = [...this.trilhas.keys()].filter((k) => /\.(pos|rot|esc|vis)$/.test(k) && !objetos.has(k.replace(/\.(pos|rot|esc|vis)$/, '')));
+    const nuncaAparecem = [...objetos].filter((n) => { const tr = this.trilhas.get(n + '.vis'); return tr.inicial === 0 && !tr.trechos.some((s) => s.para > 0.5); });
+    if (soltas.length) console.warn('[roteiro] trilhas sem objeto:', soltas.join(', '));
+    if (nuncaAparecem.length) console.warn('[roteiro] objetos que nunca aparecem:', nuncaAparecem.join(', '));
+    this.avisos = { soltas, nuncaAparecem };
     for (const tr of this.trilhas.values()) {
       tr.trechos.sort((a, b) => a.t0 - b.t0);
       let ant = tr.inicial ?? tr.trechos[0]?.para;

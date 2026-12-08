@@ -18,8 +18,11 @@
 //   cordoes      [{ x, y0, y1 }] cordões no verso, em coordenadas da peça (x para o lado, y para
 //                cima, origem no centro); um cordão curto (y1 - y0 < 1 cm) vira um ponto
 //   perfil       [largura, altura] do cordão como sai do bico
-//   excesso      [{ x0, x1, y }] trechos, no verso (coordenadas da peça), em que o adesivo sai pela
-//                borda ao pressionar
+//   excesso      trechos da borda de baixo da peça (coordenadas da peça) em que o adesivo sai ao
+//                pressionar: { x0, x1, borda } (reta: borda = y da borda de baixo) ou
+//                { arco: [cx, cy, raio], a0, a1 } (peça redonda: arco da borda, em graus, a partir
+//                de +x no sentido anti-horário; -90 é o ponto mais baixo). O cordão de excesso fica
+//                rente à parede, logo fora da borda, e o pano com álcool passa por cima dele.
 //   afastar      [{ nome, para }] objetos que saem de cena durante a aplicação (ex.: a toalha):
 //                `para` é uma lista de deslocamentos no mundo, feitos um depois do outro; no fim o
 //                objeto fica escondido. A posição final não pode ficar entre a câmera e o alvo
@@ -27,7 +30,8 @@
 //   versoPorCordao  (opcional) nome da tomada usada enquanto a pistola aplica cada cordão; quando
 //                muda de um cordão para o seguinte, a câmera troca de tomada no trecho pelo ar
 //   destaque     [{ x0, x1, y0, y1 }] retângulos na parede (coordenadas da peça) acesos na etapa
-//                "Por que usar"
+//                "Por que usar". São também as áreas do verso que o pano limpa antes da aplicação
+//                (só onde vai adesivo: nas canoplas, e não na barra do porta-toalha)
 //   textos       { porque: [[legenda, ...padrões de destaque]], aplica, pontos, junta, excesso,
 //                  cura: [legenda, legenda], resultado: [legenda, legenda] }
 import * as THREE from 'three';
@@ -65,7 +69,7 @@ export function demoDeFixacao(p) {
       const destaques = (p.destaque || []).map(({ x0, x1, y0, y1 }) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 0.012, y1 - y0 + 0.012), matDestaque);
         m.position.set(...naParedeEm((x0 + x1) / 2, (y0 + y1) / 2, 0.0015));
-        m.renderOrder = 3;
+        m.renderOrder = 3; m.name = 'Destaque';
         raiz.add(m);
         return m;
       });
@@ -83,9 +87,20 @@ export function demoDeFixacao(p) {
         pivo.add(g);
         return m;
       });
-      // excesso: cordão fino ao longo da borda de baixo da peça, rente à parede (fica no mundo)
-      const excessos = (p.excesso || []).map(({ x0, x1, y }, i) => {
-        const c = new Caminho([naParedeEm(x0, y, 0.0006), naParedeEm(x1, y, 0.0006)], { normal: [0, 0, N] });
+      // excesso: cordão fino rente à parede, logo fora da borda de baixo da peça (fica no mundo).
+      // fora = distância do centro do cordão até a borda (o cordão tem 4 mm de largura: ele começa
+      // 1,5 mm fora da borda). pontosDaBorda(e, d) dá os pontos (x, y da peça) do trecho e, d metros
+      // para fora da borda, na ordem em que o pano passa (da esquerda para a direita).
+      const FORA_EXC = 0.0035;
+      const pontosDaBorda = (e, d) => {
+        if (!e.arco) return [[e.x0, e.borda - d], [e.x1, e.borda - d]];
+        const [cx, cy, raio] = e.arco, n = 12, pts = [];
+        // de a0 até a1 no sentido horário, para o pano andar da esquerda para a direita embaixo da peça
+        for (let i = 0; i <= n; i++) { const a = (e.a0 + (e.a1 - e.a0) * i / n) * Math.PI / 180; pts.push([cx + (raio + d) * Math.cos(a), cy + (raio + d) * Math.sin(a)]); }
+        return pts;
+      };
+      const excessos = (p.excesso || []).map((e, i) => {
+        const c = new Caminho(pontosDaBorda(e, FORA_EXC).map(([x, y]) => naParedeEm(x, y, 0.0006)), { normal: [0, 0, N] });
         const m = criarCordao(c, perfilRedondo(0.004, 0.0022), mat.mat, { passo: 0.002, pontas: 'cupula', variacao: 0.15, semente: 41 + i });
         raiz.add(m);
         return m;
@@ -120,18 +135,45 @@ export function demoDeFixacao(p) {
         fixo: { eixo: [0, Math.SQRT1_2, N * Math.SQRT1_2], lado: [0, -1, 0] },
         repouso: { desloca: [-0.08, 0.2, N * 0.22] }, saida: { desloca: [-0.1, -0.02, N * 0.26] },
       });
-      // pano no verso: zigue-zague que cobre a peça (larguras de p.limpa)
-      const [LX, LY] = p.limpa;
-      const zigue = [LY, 0, -LY].flatMap((y, i) => (i % 2 ? [[-LX, y], [LX, y]] : [[LX, y], [-LX, y]]));
-      seguirCaminho(r, 'pano', trapo, new Caminho(zigue.map(([x, y]) => noVersoFora(x, y)), { normal: [0, 0, N] }), {
-        inclina: 0, repouso: { desloca: [-0.1, 0.18, N * 0.2] }, saida: { desloca: [-0.1, 0.18, N * 0.2] },
+      // Pano no verso: só nas áreas que recebem adesivo (os retângulos de p.destaque). Em cada uma,
+      // um zigue-zague de três passadas, 1,2 cm para dentro da borda da área (o pano tem uns
+      // 1,2 cm de raio); de uma área para a outra ele vai pelo ar, 3 cm afastado do verso.
+      const MARGEM = 0.012, zigue = [];
+      (p.destaque || []).forEach(({ x0, x1, y0, y1 }, i) => {
+        const xa = Math.min(x0 + MARGEM, (x0 + x1) / 2), xb = Math.max(x1 - MARGEM, (x0 + x1) / 2);
+        const ya = Math.max(y0 + MARGEM, (y0 + y1) / 2 - 0.02), yb = Math.min(y1 - MARGEM, (y0 + y1) / 2 + 0.02);
+        const passadas = [[xb, yb], [xa, yb], [xa, (ya + yb) / 2], [xb, (ya + yb) / 2], [xb, ya], [xa, ya]].map(([x, y]) => noVersoFora(x, y));
+        if (i > 0) {
+          const ant = zigue[zigue.length - 1], prox = passadas[0];
+          zigue.push([ant[0], ant[1], ant[2] + N * 0.03], [prox[0], prox[1], prox[2] + N * 0.03]);
+        }
+        zigue.push(...passadas);
       });
-      // pano com álcool: passa por cima do excesso, rente à parede, de um lado para o outro. O centro
-      // fica 16 mm abaixo do excesso: o pano (até 14 mm de meia altura) encosta no cordão de baixo
-      // sem subir na borda da peça.
-      const ex = p.excesso?.length ? p.excesso : [{ x0: -LX, x1: LX, y: -LY }];
-      const lim = new Caminho(ex.flatMap(({ x0, x1, y }) => [naParedeEm(x0 - 0.01, y - 0.016, 0.0004), naParedeEm(x1 + 0.01, y - 0.016, 0.0004)]), { normal: [0, 0, N] });
-      seguirCaminho(r, 'alcool', trapo2, lim, { inclina: 0, repouso: { desloca: [-0.12, -0.08, N * 0.18] }, saida: { desloca: [0.12, -0.08, N * 0.18] } });
+      // Os dois panos ficam sempre na mesma posição (fixo): deitados (eixo = normal), com o lado
+      // mais comprido na vertical. Se acompanhassem o caminho, girariam nas curvas e na subida
+      // entre as áreas, e a borda deles raspava na peça ou na parede.
+      const DEITADO = { eixo: [0, 0, N], lado: [1, 0, 0] };
+      seguirCaminho(r, 'pano', trapo, new Caminho(zigue, { normal: [0, 0, N] }), {
+        fixo: DEITADO, repouso: { desloca: [-0.1, 0.18, N * 0.2] }, saida: { desloca: [-0.1, 0.18, N * 0.2] },
+      });
+      // Pano com álcool: deitado na parede, anda ao longo de cada trecho de excesso, com a borda de
+      // cima dele a 0,5 mm da borda da peça: o centro fica RAIO_PANO + 0,5 mm para fora da borda e
+      // o pano cobre o cordão de excesso (de 1,5 a 5,5 mm da borda) enquanto passa. De um trecho
+      // para o outro ele vai pelo ar, 3 cm afastado da parede. sExcesso: intervalo [s0, s1] (fração
+      // do caminho) em que o pano passa por cada trecho.
+      const RAIO_PANO = 0.0149, ptsLimpa = [], iniLimpa = [];
+      (p.excesso || []).forEach((e, i) => {
+        const pts = pontosDaBorda({ ...e, ...(e.arco ? {} : { x0: e.x0 - 0.008, x1: e.x1 + 0.008 }) }, RAIO_PANO + 0.0005).map(([x, y]) => naParedeEm(x, y, 0.0004));
+        if (i > 0) {
+          const ant = ptsLimpa[ptsLimpa.length - 1];
+          ptsLimpa.push([ant[0], ant[1], ant[2] + N * 0.03], [pts[0][0], pts[0][1], pts[0][2] + N * 0.03]);
+        }
+        iniLimpa.push([ptsLimpa.length, ptsLimpa.length + pts.length - 1]);
+        ptsLimpa.push(...pts);
+      });
+      const lim = new Caminho(ptsLimpa, { normal: [0, 0, N] });
+      const sExcesso = iniLimpa.map((par) => par.map((j) => lim.acum[j] / lim.comprimento));
+      seguirCaminho(r, 'alcool', trapo2, lim, { fixo: DEITADO, repouso: { desloca: [-0.12, -0.08, N * 0.18] }, saida: { desloca: [0.12, -0.08, N * 0.18] } });
 
       // objetos que saem de cena durante a aplicação
       const afastados = (p.afastar || []).map(({ nome, para }) => {
@@ -185,7 +227,10 @@ export function demoDeFixacao(p) {
       r.vai('peca.rot', [0, 0, 0], 1.6).tomada('perto', 1.4);
       r.vai('peca.pos', [CX, CY, ZP + N * (p.folga + 0.012)], 1.0).anima('excesso', 1, 0.5).vai('peca.pos', colada, 0.5).espera(1.2);
       r.legenda(T.excesso);
-      chegar('alcool'); r.vai('alcool.s', 1, 2.2, reto); terminar('alcool');
+      // o pano anda devagar em cada trecho de excesso (1,4 s) e rápido no salto pelo ar entre eles
+      chegar('alcool');
+      sExcesso.forEach(([s0, s1], i) => { if (i > 0) r.vai('alcool.s', s0, 0.9); r.vai('alcool.s', s1, 1.4, reto); });
+      r.vai('alcool.s', 1, 0.05); terminar('alcool');
       r.legenda(T.cura[0]).cura(1).vai('cura', 1, 3);
       r.legenda(T.cura[1]).cura(2).vai('cura', 2, 3);
 
@@ -214,10 +259,10 @@ export function demoDeFixacao(p) {
         const vao = N * (pivo.position.z - ZP);
         const k = Math.max(0.05, Math.min(1, vao / ALT));
         for (const m of cordoes) m.scale.set(1 / k, 1, k);
-        // excesso: aparece ao pressionar e some atrás do pano com álcool (que anda da esquerda,
-        // x0, para a direita, x1)
+        // excesso: aparece ao pressionar e some atrás do pano com álcool, trecho por trecho, na
+        // mesma ordem e no mesmo sentido em que o pano anda
         const sa = v('alcool.s');
-        for (const m of excessos) m.userData.mostrar(limita(sa * 1.1 - 0.05), v('excesso'));
+        excessos.forEach((m, i) => m.userData.mostrar(fracao(sa, sExcesso[i]), v('excesso')));
         mat.estado(v('cura'));
       });
     },

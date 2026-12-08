@@ -27,7 +27,10 @@ RES = int(args[1]) if len(args) > 1 else 2048
 AMOSTRAS = int(args[2]) if len(args) > 2 else 256
 os.makedirs(SAIDA, exist_ok=True)
 
-NAO_ASSA = re.compile(r'Vidro|Espelho$|Led|FolhaEspada|Agua|Cordao')
+# Peças do gabinete que as demonstrações movem (porta, frentes e caixas das gavetas) e as que ficam
+# escondidas dentro dele (corrediças, prateleira, dobradiças) também ficam fora: assadas, levariam
+# junto a luz da posição fechada (a borda da porta, no vão de 12 mm, ficaria escura ao abrir).
+NAO_ASSA = re.compile(r'Vidro|Espelho$|Led|FolhaEspada|Agua|Cordao|Gaveta_|Gabinete_Porta|Corredica|Prateleira|Dobradica')
 COLECAO = 'Interior_Banheiro'
 
 def assavel(m):
