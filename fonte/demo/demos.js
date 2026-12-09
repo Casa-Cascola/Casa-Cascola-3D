@@ -8,6 +8,8 @@ import banheiroPortaToalha from './demos/banheiro-porta-toalha.js';
 import banheiroSaboneteira from './demos/banheiro-saboneteira.js';
 import banheiroFitaBorda from './demos/banheiro-fita-borda.js';
 import banheiroGabinete from './demos/banheiro-gabinete.js';
+import salaQuadro from './demos/sala-quadro.js';
+import salaRodape from './demos/sala-rodape.js';
 
-const lista = [banheiroVaso, banheiroBox, banheiroEspelho, banheiroBancada, banheiroPortaToalha, banheiroSaboneteira, banheiroFitaBorda, banheiroGabinete];
+const lista = [banheiroVaso, banheiroBox, banheiroEspelho, banheiroBancada, banheiroPortaToalha, banheiroSaboneteira, banheiroFitaBorda, banheiroGabinete, salaQuadro, salaRodape];
 export const DEMOS = Object.fromEntries(lista.map((d) => [d.id, d]));

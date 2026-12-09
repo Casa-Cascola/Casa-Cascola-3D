@@ -295,7 +295,12 @@ export function iniciarCena(canvas, { aoProgresso }) {
   function caixaDe(o) {
     let c = barreira.caixas.get(o);
     if (!c) { c = { caixa: new THREE.Box3(), matriz: new THREE.Matrix4() }; barreira.caixas.set(o, c); c.matriz.elements[0] = NaN; }
-    if (!c.matriz.equals(o.matrixWorld)) { c.caixa.setFromObject(o); c.matriz.copy(o.matrixWorld); }
+    // só a geometria da própria malha (sem as filhas: a cola e as sobras presas na fita da borda davam
+    // uma caixa de 1 a 2 m, e a câmera caía "dentro" dela)
+    if (!c.matriz.equals(o.matrixWorld)) {
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      c.caixa.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); c.matriz.copy(o.matrixWorld);
+    }
     return c.caixa;
   }
   // Junta em `atrapalham` as malhas que cortam o segmento câmera → alvo (até 4 cm antes do alvo,

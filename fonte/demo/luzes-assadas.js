@@ -5,5 +5,10 @@ export const LUZES_ASSADAS = {
     "arquivo": "modelos/comodos/banheiro_luz.webp",
     "escala": 10.75787,
     "largura": 2048
+  },
+  "sala": {
+    "arquivo": "modelos/comodos/sala_luz.webp",
+    "escala": 2.34111,
+    "largura": 1024
   }
 };

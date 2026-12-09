@@ -14,7 +14,7 @@
 // que é feito com ela aberta usa aberta(p) = p + (0, 0, SAI).
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilRedondo, perfilFita } from '../cordao.js';
-import { embalagem, espatula, pano, sargento, seguirCaminho, girar } from '../pecas.js';
+import { embalagem, pincelCascola, fundoNaDirecao, pano, sargentoCascola, seguirCaminho, girar } from '../pecas.js';
 import { frascoPVA } from '../frascos.js';
 import { reto, limita } from '../motor.js';
 
@@ -38,6 +38,8 @@ export default {
     geral: { camera: [2.42, 4.28, -2.30], alvo: [2.86, 3.80, -3.25] },
     abre: { camera: [2.36, 4.14, -2.42], alvo: [2.95, 3.82, -3.05] },
     contra: { camera: [2.52, 4.02, -2.62], alvo: [2.80, 3.83, -3.09] },
+    // passadas do pincel para a direita: pela direita (o cabo fica para a esquerda, de lado para a câmera)
+    contraD: { camera: [3.08, 4.02, -2.62], alvo: [2.80, 3.83, -3.09] },
     // furos: pela direita (o frasco fica inclinado para a esquerda e não tampa os furos)
     furos: { camera: [3.02, 3.98, -2.78], alvo: [2.80, 3.82, -3.09] },
     junta: { camera: [2.46, 4.10, -2.66], alvo: [2.84, 3.88, -3.06] },
@@ -94,15 +96,29 @@ export default {
       a.visible = false; a.name = 'AnelCola';
       return a;
     });
-    // linha no meio da face, do frasco, e a camada uniforme espalhada pela espátula do meio para as
-    // pontas (as duas metades da linha são recolhidas pela espátula)
+    // linha no meio da face, do frasco, e a camada uniforme que o pincel espalha do meio para as pontas,
+    // em duas fileiras (o pincel tem 3,4 cm de largura e a face tem 7,5 cm de altura): a fileira de
+    // cima recolhe as duas metades da linha e deixa a faixa de cima da camada; a de baixo deixa a faixa
+    // de baixo
     const naFace = (x, sobe = 0.0004) => [x, CYM, ZC + sobe];
     const ladoDaCaixa = (c) => { c.position.sub(new THREE.Vector3(...FRENTE)); gaveta.add(c); return c; };
     const LX0 = CX0 + 0.025, LX1 = CX1 - 0.025;
     const metade = (a, b, semente) => ladoDaCaixa(criarCordao(new Caminho([naFace(a), naFace(b)], { normal: [0, 0, 1] }), perfilRedondo(0.006, 0.0032), cola.mat, { passo: 0.003, pontas: 'cupula', variacao: 0.12, ondula: 0.05, semente }));
     const linhaE = metade(LX0, CXM, 3), linhaD = metade(CXM, LX1, 4);
     const filme = ctx.materia('cola-madeira', { sobre: '#e9e1d2' });
-    const camada = ladoDaCaixa(criarCordao(new Caminho([naFace(CX0 + 0.004, 0.0003), naFace(CX1 - 0.004, 0.0003)], { normal: [0, 0, 1] }), perfilFita(CY1 - CY0 - 0.004, 0.0002), filme.mat, { passo: 0.004, ladrilho: 0.04 }));
+    // grupo da camada com a origem na face (z = ZC): é achatado no eixo Z quando a frente encosta
+    const camadas = new THREE.Group();
+    camadas.name = 'Camada';
+    camadas.position.set(0, 0, ZC);
+    const ALT_FAIXA = (CY1 - CY0 - 0.004) / 2;          // altura de cada faixa (35,5 mm)
+    const FAIXAS_Y = [CYM + ALT_FAIXA / 2, CYM - ALT_FAIXA / 2];   // centro da faixa de cima e da de baixo
+    const faixas = FAIXAS_Y.map((y) => {
+      const c = criarCordao(new Caminho([[CX0 + 0.004, y, 0.0003], [CX1 - 0.004, y, 0.0003]], { normal: [0, 0, 1] }), perfilFita(ALT_FAIXA, 0.0002), filme.mat, { passo: 0.004, ladrilho: 0.04 });
+      camadas.add(c);
+      return c;
+    });
+    ladoDaCaixa(camadas);
+    const TOPO_CAMADA = 0.0005;                          // topo da camada sobre a face (0,3 + 0,2 mm)
     const sM = (CXM - CX0 - 0.004) / (CX1 - CX0 - 0.008);   // o meio, na fração do caminho da camada
     // cola que espreme para cima na emenda de cima quando a frente aperta a contrafrente
     const espremida = ladoDaCaixa(criarCordao(new Caminho([[CX0 + 0.004, CY1 + 0.0012, ZC - 0.0012], [CX1 - 0.004, CY1 + 0.0012, ZC - 0.0012]], { normal: [0, 1, 0] }), perfilRedondo(0.0035, 0.0018), cola.mat, { passo: 0.003, pontas: 'cupula', variacao: 0.3, ondula: 0.2, semente: 9 }));
@@ -114,17 +130,12 @@ export default {
       const e = embalagem('cola-madeira', 0.15); e.rotation.z = Math.PI; e.position.y = 0.15; frasco.add(e);
       frasco.userData.apertar = () => {};
     }
-    const pa = espatula(0.064, { corLamina: '#e8e2d2', corCabo: '#0e2b58', comprimento: 0.05 }), trapo = pano('#f2efe4', 0.022);
-    const grampos = [sargento(0.07, 0.055), sargento(0.07, 0.055)];
-    frasco.name = 'FrascoColaMadeira'; pa.name = 'Espatula'; trapo.name = 'Pano'; grampos.forEach((g, i) => { g.name = 'Sargento' + i; });
-    // A espátula fica dentro de um grupo: ela, reta (cabo na normal da face, +Z, e o fio da lâmina na
-    // vertical); o grupo só gira em volta do eixo vertical. Assim a troca de sentido é um ângulo só
-    // interpolado, e o cabo não dá voltas.
-    const paGiro = new THREE.Group();
-    paGiro.name = 'EspatulaGiro';
-    pa.quaternion.setFromEuler(new THREE.Euler(...girar([0, 0, 1], [1, 0, 0])));
-    paGiro.add(pa);
-    raiz.add(frasco, paGiro, trapo, ...grampos);
+    // pincel do Blender (pincel.blend), o mesmo da fita de borda, em tamanho real: cerdas de 3,4 cm
+    const trincha = pincelCascola(1), trapo = pano('#f2efe4', 0.022);
+    // sargentos do Blender (sargento.blend), com a garganta de 5,5 cm
+    const grampos = [sargentoCascola(0.07, 0.055), sargentoCascola(0.07, 0.055)];
+    frasco.name = 'FrascoColaMadeira'; trincha.name = 'Pincel'; trapo.name = 'Pano'; grampos.forEach((g, i) => { g.name = 'Sargento' + i; });
+    raiz.add(frasco, trincha, trapo, ...grampos);
 
     // pano: limpa a face da contrafrente de uma ponta à outra, encostado nela
     seguirCaminho(r, 'pano', trapo, new Caminho([aberta(naFace(CX0 + 0.03, 0.0005)), aberta(naFace(CX1 - 0.03, 0.0005))], { normal: [0, 0, 1] }), {
@@ -137,19 +148,22 @@ export default {
     const FRASCO_ROT = girar([-0.35, 0.75, 0.56], [0, 0, 1]);
     const ESPERA_FRASCO = [2.45, 4.12, -2.82];
     r.objeto('frasco', frasco, { pos: ESPERA_FRASCO, rot: FRASCO_ROT, vis: false });
-    // espátula: o fio da lâmina na vertical, atravessando a face de 7,5 cm; o cabo na horizontal,
-    // para fora da face (+Z) e 31° para trás do movimento (sentido d em x): o grupo gira -0,535·d
-    // rad em volta de Y
-    const giroPa = (d) => [0, -0.535 * d, 0];
-    const ESPERA_PA = [2.48, 4.15, -2.85];
-    r.objeto('pa', paGiro, { pos: ESPERA_PA, rot: giroPa(-1), vis: false });
+    // pincel: cerdas na face (normal +Z), largura das cerdas na vertical (Y), cabo para fora da face e
+    // 36° para trás do movimento (sentido d em X) e um pouco para cima. ENCOSTA é a distância da origem
+    // (ponta do meio das cerdas) até a face quando o ponto mais baixo das cerdas inclinadas encosta.
+    const giroPincel = (d, i = 0.62) => girar([-d * Math.sin(i), 0.55, Math.cos(i)], [d, 0, 0]);
+    const PARA_E = giroPincel(-1), PARA_D = giroPincel(1);
+    const quatDe = (pose) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...pose));
+    const ENCOSTA = 0.0003 + Math.max(fundoNaDirecao(trincha, quatDe(PARA_E), [0, 0, 1]), fundoNaDirecao(trincha, quatDe(PARA_D), [0, 0, 1]));
+    const ESPERA_PINCEL = [2.48, 4.15, -2.85];
+    r.objeto('pincel', trincha, { pos: ESPERA_PINCEL, rot: PARA_E, vis: false });
     // sargentos: sapata fixa na face de dentro da contrafrente (z = ZCI com a gaveta aberta), a
     // móvel na frente; a barra passa por cima da emenda. Eixo X do sargento -> +Z da casa.
     const GRAMPO_Y = 3.826, GRAMPO_X = [2.70, 2.91];
     // o sargento desce na vertical: a sapata fixa passa atrás da contrafrente, por dentro da caixa
     const noLugar = (x) => aberta([x, GRAMPO_Y, ZCI]), acima = (x) => aberta([x, GRAMPO_Y + 0.16, ZCI]);
     grampos.forEach((g, i) => r.objeto('grampo' + i, g, { pos: acima(GRAMPO_X[i]), rot: [0, -Math.PI / 2, 0], vis: false }));
-    for (const [k, v] of Object.entries({ destaque: 0, gota0: 0, gota1: 0, anel0: 0, anel1: 0, fS: 0, mA: 0, mB: 0, aperta: 0, espreme: 0, aperto: 0.07, cura: 0 })) r.inicio(k, v);
+    for (const [k, v] of Object.entries({ destaque: 0, gota0: 0, gota1: 0, anel0: 0, anel1: 0, fS: 0, a0: 0, b0: 0, a1: 0, b1: 0, aperta: 0, espreme: 0, aperto: 0.07, cura: 0 })) r.inicio(k, v);
 
     const chegar = (nome) => r.mostra(nome).vai(nome + '.livre', 0, 1.0);
     const terminar = (nome) => r.vai(nome + '.recuo', 0.06, 0.3).vai(nome + '.livre', 1, 0.8).mostra(nome, false).vai(nome + '.recuo', 0, 0.01);
@@ -178,17 +192,23 @@ export default {
     r.vai('frasco.pos', aberta([LX0, CYM + 0.04, ZC + 0.05]), 0.9).vai('frasco.pos', aberta([LX0, CYM, ZC + 0.0065]), 0.4);
     r.anima('aperta', 1, 0.3).anima('fS', 1, 2.6, reto).vai('frasco.pos', aberta([LX1, CYM, ZC + 0.0065]), 2.6, reto).vai('aperta', 0, 0.2);
     r.vai('frasco.pos', aberta([LX1, CYM + 0.05, ZC + 0.08]), 0.4).vai('frasco.pos', ESPERA_FRASCO, 0.9).mostra('frasco', false);
-    // espátula: do meio para a esquerda, depois do meio para a direita
-    r.legenda('Espalhe do meio para as pontas, sem deixar falhas.');
-    const naFaceAberta = (x, sobe) => aberta(naFace(x, sobe));
-    // a espátula já chega virada (a lâmina tem 6,4 cm: girar a 3 cm da face encostaria nela)
-    r.mostra('pa').vai('pa.pos', naFaceAberta(CXM + 0.004, 0.03), 0.9).vai('pa.pos', naFaceAberta(CXM + 0.004, 0.0006), 0.3);
-    r.anima('mA', 1, 1.6, reto).vai('pa.pos', naFaceAberta(CX0 + 0.006, 0.0006), 1.6, reto);
-    // troca de sentido 8 cm afastada da face (a lâmina tem 6,4 cm)
-    r.vai('pa.pos', naFaceAberta(CX0 + 0.006, 0.08), 0.35).vai('pa.pos', naFaceAberta(CXM - 0.004, 0.08), 0.5);
-    r.vai('pa.rot', giroPa(1), 0.6).vai('pa.pos', naFaceAberta(CXM - 0.004, 0.0006), 0.35);
-    r.anima('mB', 1, 1.6, reto).vai('pa.pos', naFaceAberta(CX1 - 0.006, 0.0006), 1.6, reto);
-    r.vai('pa.pos', naFaceAberta(CX1 - 0.006, 0.04), 0.3).vai('pa.pos', ESPERA_PA, 0.9).mostra('pa', false);
+    // pincel: em cada fileira, do meio para a esquerda e do meio para a direita. Entre uma passada e
+    // outra ele sobe 6 cm da face e só então gira (o cabo varre o ar na frente da gaveta).
+    r.legenda('Com o pincel, espalhe do meio para as pontas, sem deixar falhas.');
+    const naFaceAberta = (x, y, sobe) => aberta([x, y, ZC + sobe]);
+    const X_FIM_E = CX0 + 0.012, X_FIM_D = CX1 - 0.012;
+    const passada = (y, d, chave, primeira) => {
+      const fim = d < 0 ? X_FIM_E : X_FIM_D;
+      if (primeira) r.mostra('pincel').vai('pincel.pos', naFaceAberta(CXM, y, 0.06), 0.9);
+      else r.vai('pincel.pos', naFaceAberta(CXM, y, 0.06), 0.5);
+      r.tomada(d < 0 ? 'contra' : 'contraD', 0.9);
+      r.vai('pincel.rot', d < 0 ? PARA_E : PARA_D, 0.45).vai('pincel.pos', naFaceAberta(CXM, y, ENCOSTA), 0.3);
+      r.anima(chave, 1, 1.5, reto).vai('pincel.pos', naFaceAberta(fim, y, ENCOSTA), 1.5, reto);
+      r.vai('pincel.pos', naFaceAberta(fim, y, 0.06), 0.3);
+    };
+    passada(FAIXAS_Y[0], -1, 'a0', true); passada(FAIXAS_Y[0], 1, 'b0');
+    passada(FAIXAS_Y[1], -1, 'a1'); passada(FAIXAS_Y[1], 1, 'b1');
+    r.vai('pincel.pos', ESPERA_PINCEL, 0.9).mostra('pincel', false);
     // cavilhas: chegam de cima, param na frente do furo e entram até a metade (15 mm)
     r.tomada('furos', 1.2).legenda('Encaixe as cavilhas nos furos da contrafrente.');
     [1, 2].forEach((i, k) => {
@@ -202,7 +222,7 @@ export default {
     r.espera(0.2).cura(0).vai('frente.pos', JUNTA, 1.2).anima('espreme', 1, 0.6);
     r.tomada('prensa', 1.4).legenda('Mantenha as peças prensadas até a secagem completa.');
     grampos.forEach((g, i) => r.mostra('grampo' + i).vai('grampo' + i + '.pos', noLugar(GRAMPO_X[i]), 1.1));
-    r.vai('aperto', APERTO, 1.0);
+    r.vai('aperto', APERTO, 1.0);   // a manopla gira junto (ligada ao aperto no r.liga)
     r.cura(1).vai('cura', 1, 3);
     r.legenda('Aguarde 24 horas antes de submeter a peça a esforço.');
     r.cura(2).vai('cura', 2, 2.6);
@@ -214,6 +234,7 @@ export default {
     r.legenda('Pega rápida, menos tempo de prensagem e resistente à umidade.').destaca().espera(4.4);
 
     // ---- a cada quadro
+    const dW = new THREE.Vector3(), qi = new THREE.Quaternion();
     r.liga((v, t) => {
       destaque.material.opacity = 0.42 * v('destaque') * (0.8 + 0.2 * Math.sin(t * 3.2));
       destaque.visible = v('destaque') > 0.01;
@@ -225,15 +246,28 @@ export default {
       const achata = limita((g - 0.0008) / 0.0011);
       aneis.forEach((a, i) => { const k = v('anel' + i) * achata; a.visible = k > 0.01; a.scale.set(1, 1, k); });
       frasco.userData.apertar(v('aperta'));
-      // linha do frasco: da esquerda para a direita; a espátula recolhe cada metade e deixa a camada
-      const fS = v('fS'), a = v('mA'), b = v('mB');
+      // linha do frasco: da esquerda para a direita; as passadas da fileira de cima recolhem cada metade
+      const fS = v('fS'), a0 = v('a0'), b0 = v('b0'), a1 = v('a1'), b1 = v('b1');
       linhaE.userData.mostrar(0, limita(fS * 2));
       linhaD.userData.mostrar(0, limita(fS * 2 - 1));
-      if (a > 0) linhaE.userData.mostrar(0, limita(1 - a));
-      if (b > 0) linhaD.userData.mostrar(limita(b), 1);
-      camada.userData.mostrar(sM * (1 - a), sM + (1 - sM) * b);
+      if (a0 > 0) linhaE.userData.mostrar(0, limita(1 - a0));
+      if (b0 > 0) linhaD.userData.mostrar(limita(b0), 1);
+      // cada faixa da camada aparece do meio para as pontas, atrás do pincel
+      faixas[0].userData.mostrar(sM * (1 - a0), sM + (1 - sM) * b0);
+      faixas[1].userData.mostrar(sM * (1 - a1), sM + (1 - sM) * b1);
+      // quando a frente chega a menos de TOPO_CAMADA da face, a camada é achatada até a folga
+      camadas.scale.z = Math.max(0.05, Math.min(1, g / TOPO_CAMADA));
+      // cerdas: dobram para trás do movimento e abrem com a pressão durante a passada; molham de cola
+      const passadas = [[a0, -1], [b0, 1], [a1, -1], [b1, 1]], ativa = passadas.find(([k]) => k > 0 && k < 1);
+      // a dobra é um deslocamento das pontas para trás do movimento, paralelo à face (eixo X do mundo):
+      // levado para o espaço do pincel, entram as três componentes (a de Y também), senão o
+      // deslocamento sai inclinado e as pontas entram na madeira; +0,0011 em Y = cerdas comprimidas
+      if (ativa) { dW.set(-ativa[1] * 0.004, 0, 0); qi.copy(trincha.quaternion).invert(); dW.applyQuaternion(qi); trincha.userData.dobrar(dW.x, dW.z, dW.y + 0.0011); trincha.userData.abrir(0.16); }
+      else { trincha.userData.dobrar(0, 0, 0); trincha.userData.abrir(0); }
+      trincha.userData.molhar(Math.min(1, (a0 + b0 + a1 + b1) * 3), '#f3f1ea');
       espremida.userData.mostrar(0, v('espreme'));
-      for (const g of grampos) g.userData.abrir(v('aperto'));
+      // sargento: a sapata móvel vai até a abertura `aperto`; a manopla gira 3 voltas por centímetro
+      for (const g of grampos) { g.userData.abrir(v('aperto')); g.userData.girar((0.07 - v('aperto')) * 100 * 3 * 2 * Math.PI); }
       cola.estado(v('cura')); filme.estado(v('cura'));
     });
   },

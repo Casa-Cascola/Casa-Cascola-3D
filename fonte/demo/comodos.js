@@ -12,6 +12,7 @@
 //   ladoVisivel  só o que fica deste lado aparece pela janela (o resto da casa some, para o tablet não pesar)
 //   fundoPorta   placa escura atrás da porta fechada: pelas frestas aparece um corredor apagado, e não o céu
 //   pontos    pontos de aplicação com demonstração: viram as gotas dentro do cômodo
+//   orbita    distância máxima da câmera até o centro do giro lá dentro (padrão 2,4 m; a sala é maior)
 export const COMODOS3D = {
   banheiro: {
     arquivo: 'banheiro',
@@ -33,6 +34,26 @@ export const COMODOS3D = {
       { demo: 'banheiro-gabinete', nome: 'Frente da gaveta', pos: [2.80, 3.81, -3.33] },
       { demo: 'banheiro-saboneteira', nome: 'Saboneteira', pos: [4.43, 4.22, -3.70] },
       { demo: 'banheiro-porta-toalha', nome: 'Porta-toalha', pos: [3.40, 4.74, -1.80] },
+    ],
+  },
+  // Sala de estar (a sala.blend, com a janela na parede da frente, atrás da Jan_Sala da fachada).
+  // A porta da sala e a passagem da escada dão para a circulação (parede do fundo) e a outra
+  // passagem, para a sala de jantar; as duas "vistas" (Sala_Vista_Corredor e Sala_Vista_Jantar)
+  // vêm no próprio sala.glb.
+  sala: {
+    arquivo: 'sala',
+    caixa: [-0.40, 0.03, -0.30, 4.85, 2.73, 3.85],
+    vista: { camera: [0.15, 1.62, 3.35], alvo: [2.85, 0.88, 0.85], exato: true },
+    vistaRetrato: { camera: [0.05, 1.62, 3.5], alvo: [2.8, 0.85, 0.9], exato: true },
+    chegada: { camera: [1.5, 1.5, 3.5], alvo: [2.2, 1.2, 1.6], exato: true },
+    fora: { camera: [1.8, 1.6, 7.4], alvo: [1.8, 1.45, 4.0] },
+    encosta: { camera: [1.8, 1.45, 4.45], alvo: [1.8, 1.4, 3.0] },
+    esconder: ['Casa_Paredes', 'Jan_Sala', 'Revestimento_Madeira'],
+    ladoVisivel: { eixo: 'z', de: 3.95 },
+    orbita: 4.3,
+    pontos: [
+      { demo: 'sala-quadro', nome: 'Quadro de quebra-cabeça', pos: [4.60, 0.56, 1.80] },
+      { demo: 'sala-rodape', nome: 'Rodapé', pos: [1.40, 0.10, -0.27] },
     ],
   },
 };

@@ -95,6 +95,10 @@ function indexarCartuchos(raiz) {
 // mesma promessa. Se a pistola falhar, as demonstrações usam a pistola feita em código; se só os
 // cartuchos falharem, a pistola do Blender continua com o cartucho Banheiro e Cozinha.
 export function carregarFerramentas(carregar) {
+  carregandoPincel ||= carregar(ARQUIVO_PINCEL).then((m) => (pincelBlender = m), (e) => {
+    console.warn('O pincel do Blender não carregou; as demonstrações usam o pincel feito em código.', e);
+    return null;
+  });
   carregandoPistola ||= Promise.all([
     carregar(ARQUIVO_PISTOLA),
     carregar(ARQUIVO_CARTUCHOS).then(indexarCartuchos, (e) => console.warn('Os cartuchos do Blender não carregaram.', e)),
@@ -102,7 +106,189 @@ export function carregarFerramentas(carregar) {
     console.warn('A pistola do Blender não carregou; as demonstrações usam a pistola simples.', e);
     return null;
   });
-  return carregandoPistola;
+  carregandoEspatula ||= carregar(ARQUIVO_ESPATULA).then((m) => (espatulaBlender = m), (e) => {
+    console.warn('A espátula dentada do Blender não carregou; as demonstrações usam a espátula feita em código.', e);
+    return null;
+  });
+  carregandoEstilete ||= carregar(ARQUIVO_ESTILETE).then((m) => (estileteBlender = m), (e) => {
+    console.warn('O estilete do Blender não carregou; as demonstrações usam o estilete feito em código.', e);
+    return null;
+  });
+  carregandoSargento ||= carregar(ARQUIVO_SARGENTO).then((m) => (sargentoBlender = m), (e) => {
+    console.warn('O sargento do Blender não carregou; as demonstrações usam o sargento feito em código.', e);
+    return null;
+  });
+  return Promise.all([carregandoPistola, carregandoPincel, carregandoEspatula, carregandoEstilete, carregandoSargento]);
+}
+
+// ---------------------------------------------------------------- estilete do Blender
+// Estilete de lâmina de 18 mm (estilete.blend -> modelos/ferramentas/estilete.glb, pelo
+// ferramentas/exportar_estilete.py): ponta da lâmina na origem, corpo para +Y, lâmina no plano YZ
+// (espessura em X) com o fio no lado +Z. Peças que andam: Estilete_Lamina e Estilete_Trava, que
+// recolhem 32 mm em +Y.
+const ARQUIVO_ESTILETE = 'modelos/ferramentas/estilete.glb';
+let estileteBlender = null, carregandoEstilete = null;
+const RECOLHE_LAMINA = 0.032;
+
+// userData.lamina(k): k = 1 lâmina para fora (30 mm), k = 0 recolhida dentro do corpo. Sem o
+// arquivo, um estilete simples feito em código, com as mesmas medidas e a mesma pose.
+export function estilete() {
+  const g = new THREE.Group();
+  let lamina, trava, yLamina = 0, yTrava = 0;
+  if (estileteBlender) {
+    const modelo = estileteBlender.clone(true);
+    modelo.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.add(modelo);
+    lamina = modelo.getObjectByName('Estilete_Lamina'); trava = modelo.getObjectByName('Estilete_Trava');
+  } else {
+    // corpo (14 x 25 mm, de y = 30 a 165 mm) e lâmina (0,5 mm, 18 mm de largura, ponta na origem)
+    g.add(caixa(0.014, 0.135, 0.025, mat('#f2c200', 0.4), 0, 0.0975, -0.009));
+    lamina = new THREE.Group();
+    const forma = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.0108, -0.018), new THREE.Vector2(0.06, -0.018), new THREE.Vector2(0.06, 0)]);
+    const chapa = new THREE.Mesh(new THREE.ExtrudeGeometry(forma, { depth: 0.0005, bevelEnabled: false }), mat('#c9ccd1', 0.25, 1));
+    // a forma é desenhada no plano XY e extrudada em Z; a rotação leva X da forma para Y da ferramenta,
+    // Y para Z e Z (espessura) para X; o deslocamento centra a espessura em x = 0
+    chapa.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));
+    chapa.position.x = -0.00025;
+    lamina.add(chapa); g.add(lamina);
+    trava = caixa(0.006, 0.012, 0.004, mat('#1b1b1b', 0.6), 0, 0.06, -0.0235); g.add(trava);
+  }
+  // a lâmina corta: nos testes de colisão, ela pode passar por peças marcadas userData.cortavel
+  if (lamina) { yLamina = lamina.position.y; lamina.userData.corta = true; }
+  if (trava) yTrava = trava.position.y;
+  g.userData.lamina = (k) => {
+    if (lamina) lamina.position.y = yLamina + (1 - k) * RECOLHE_LAMINA;
+    if (trava) trava.position.y = yTrava + (1 - k) * RECOLHE_LAMINA;
+  };
+  return sombras(g);
+}
+
+// ---------------------------------------------------------------- sargento do Blender
+// Sargento (grampo F) modelado no Blender (sargento.blend -> modelos/ferramentas/sargento.glb, pelo
+// ferramentas/exportar_sargento.py), na convenção do sargento() de código: sapata fixa com a face em
+// x = 0 (virada para +X), barra em y = 0,055 (garganta), grupo Sargento_Movel com a origem na face da
+// sapata móvel (posição x = abertura) e Sargento_Manopla (sapata, fuso e cabo) girando em volta de X.
+const ARQUIVO_SARGENTO = 'modelos/ferramentas/sargento.glb';
+let sargentoBlender = null, carregandoSargento = null;
+const GARGANTA_BLENDER = 0.055;
+
+// userData.abrir(v): abertura entre as sapatas (m); userData.girar(a): ângulo da manopla (rad).
+// Sem o arquivo (ou com outra garganta), o sargento feito em código.
+export function sargentoCascola(maximo = 0.14, garganta = GARGANTA_BLENDER) {
+  if (!sargentoBlender || Math.abs(garganta - GARGANTA_BLENDER) > 1e-4) {
+    const g = sargento(maximo, garganta);
+    g.userData.girar = () => {};
+    return g;
+  }
+  const g = new THREE.Group(), modelo = sargentoBlender.clone(true);
+  modelo.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.add(modelo);
+  const movel = modelo.getObjectByName('Sargento_Movel'), manopla = modelo.getObjectByName('Sargento_Manopla');
+  g.userData.abrir = (v) => { movel.position.x = v; };
+  g.userData.girar = (a) => { manopla.rotation.x = a; };
+  g.userData.abrir(maximo);
+  return g;
+}
+
+// ---------------------------------------------------------------- espátula dentada do Blender
+// A espátula de plástico modelada no Blender (espatula_dentada.blend -> modelos/ferramentas/
+// espatula_dentada.glb, pelo ferramentas/exportar_espatula.py): ponta dos dentes na origem, cabo para
+// +Y, largura (10 cm) ao longo de X, espessura ao longo de Z, a mesma pose da espatula() de código.
+const ARQUIVO_ESPATULA = 'modelos/ferramentas/espatula_dentada.glb';
+let espatulaBlender = null, carregandoEspatula = null;
+// Entalhes da espátula (medidos na espatula_dentada.blend, em metros, escala 1): 17 entalhes de
+// 1,2 mm de largura e 2,6 mm de fundo, com o centro em x = k · 5,575 mm (k = -8 ... 8). A cola passa
+// pelos entalhes e fica em filetes; os dentes raspam o resto até uma camada fina.
+export const ENTALHES_ESPATULA = { passo: 0.005575, k: 8, largura: 0.0012, fundo: 0.0026, largura_total: 0.0996 };
+
+// Espátula dentada na escala pedida (1 = 10 cm de largura). Sem o arquivo, uma espátula lisa de
+// plástico com a mesma largura.
+export function espatulaDentada(escala = 1) {
+  if (!espatulaBlender) return espatula(0.0996 * escala, { corLamina: '#ecebe6', corCabo: '#ecebe6', comprimento: 0.09 * escala });
+  const g = new THREE.Group(), modelo = espatulaBlender.clone(true);
+  modelo.scale.setScalar(escala);
+  modelo.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.add(modelo);
+  return g;
+}
+
+// ---------------------------------------------------------------- pincel do Blender
+// O pincel de 1 polegada modelado no Blender (pincel.blend -> modelos/ferramentas/pincel.glb, pelo
+// ferramentas/exportar_pincel.py): ponta das cerdas na origem, cabo para +Y, largura ao longo de X,
+// a mesma pose do pincel feito em código. As cerdas (Pincel_1pol_Cerdas) ganham o mesmo shader do
+// pincel de código: dobram no vertex shader e ficam da cor da cola, brilhando, na parte molhada.
+const ARQUIVO_PINCEL = 'modelos/ferramentas/pincel.glb';
+let pincelBlender = null, carregandoPincel = null;
+const RAIZ_CERDAS = 0.046;                       // altura em que as cerdas entram na virola (do .blend)
+
+// Mesmos userData do pincel(): dobrar(dx, dz, dy), abrir(k), molhar(k, cor). Largura das cerdas:
+// 3,4 cm × escala. `escala` aumenta ou diminui o pincel inteiro por igual (0,5 = pincel de meia
+// polegada, para bordas estreitas). Sem o arquivo, devolve o pincel feito em código com a mesma largura.
+export function pincelCascola(escala = 1) {
+  if (!pincelBlender) return pincel(0.034 * escala);
+  const g = new THREE.Group(), modelo = pincelBlender.clone(true);
+  modelo.scale.setScalar(escala);
+  const u = { dobra: { value: new THREE.Vector3() }, abre: { value: 0 }, cola: { value: 0 }, corCola: { value: new THREE.Color('#f3f1ea') }, L: { value: RAIZ_CERDAS } };
+  modelo.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    if (!/Cerdas/.test(o.name)) return;
+    o.material = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
+      const c = m.clone();
+      c.side = THREE.DoubleSide;
+      // y = altura na malha (0 na ponta, RAIZ_CERDAS na virola): a ponta dobra mais que a raiz
+      c.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, { uDobra: u.dobra, uAbre: u.abre, uCola: u.cola, uCorCola: u.corCola, uL: u.L });
+        sh.vertexShader = 'uniform vec3 uDobra; uniform float uAbre; uniform float uL; varying float vAlturaCerda;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+          #include <begin_vertex>
+          float soltaCerda = clamp(1.0 - position.y / uL, 0.0, 1.0);
+          float curvaCerda = soltaCerda * soltaCerda;
+          transformed.x += uDobra.x * curvaCerda + position.x * uAbre * 0.9 * curvaCerda;
+          transformed.z += uDobra.z * curvaCerda;
+          transformed.y += uDobra.y * curvaCerda;
+          vAlturaCerda = position.y / uL;`);
+        sh.fragmentShader = 'uniform float uCola; uniform vec3 uCorCola; varying float vAlturaCerda;\n' + sh.fragmentShader
+          .replace('#include <color_fragment>', `#include <color_fragment>
+          // a cola sobe pelas cerdas a partir da ponta; a borda da parte molhada é irregular
+          float limiteCola = 0.36 + 0.06 * sin(vAlturaCerda * 90.0 + gl_FragCoord.x * 0.05);
+          float molhado = uCola * (1.0 - smoothstep(limiteCola, limiteCola + 0.14, vAlturaCerda));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uCorCola * 0.95, molhado * 0.88);`)
+          .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.1, molhado);`);
+      };
+      c.customProgramCacheKey = () => 'cerdas-pincel-blender-' + m.name;
+      return c;
+    });
+    if (o.material.length === 1) o.material = o.material[0];
+  });
+  g.add(modelo);
+  // a dobra chega em metros do mundo; o shader trabalha nas medidas da malha (antes da escala)
+  g.userData.dobrar = (dx, dz, dy = 0) => u.dobra.value.set(dx / escala, dy / escala, dz / escala);
+  g.userData.abrir = (k) => { u.abre.value = k; };
+  g.userData.molhar = (k, c) => { u.cola.value = k; if (c) u.corCola.value.set(c); };
+  return g;
+}
+
+// Quanto a ferramenta `obj` passa da origem dela para o lado de dentro de uma superfície com normal
+// `normal` (vetor do mundo, para fora da superfície) quando ela está girada por `quat`: o maior
+// -(ponto · normal) entre os vértices de todas as malhas (metros, 0 se nada passa). Serve para
+// apoiar a ferramenta pela parte que encosta primeiro: um pincel inclinado encosta pelo canto das
+// cerdas, que fica mais baixo que a ponta do meio (a origem).
+export function fundoNaDirecao(obj, quat, normal = [0, 1, 0]) {
+  obj.updateMatrixWorld(true);
+  const n = new THREE.Vector3(...normal).normalize(), inv = obj.matrixWorld.clone().invert();
+  const m = new THREE.Matrix4(), p = new THREE.Vector3();
+  let fundo = 0;
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    m.copy(inv).multiply(o.matrixWorld);                // vértice -> espaço da ferramenta
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(m).applyQuaternion(quat);
+      fundo = Math.max(fundo, -p.dot(n));
+    }
+  });
+  return fundo;
 }
 
 // Troca o cartucho de dentro da pistola `g` pelo cartucho do produto `id`: cada parte
@@ -663,7 +849,8 @@ export function pincel(largura = 0.025, { corCabo = null } = {}) {
   const caboM = new THREE.Mesh(caboGeo, madeira); caboM.position.y = y0;
   g.add(cerdas, mioloM, virola, caboM);
   g.userData.cerdas = cerdas;
-  g.userData.dobrar = (dx, dz, dy = 0) => u.dobra.value.set(dx, dy, dz);
+  // a dobra chega em metros do mundo; o shader trabalha nas medidas da malha (antes da escala)
+  g.userData.dobrar = (dx, dz, dy = 0) => u.dobra.value.set(dx / escala, dy / escala, dz / escala);
   g.userData.abrir = (k) => { u.abre.value = k; };
   g.userData.molhar = (k, c) => { u.cola.value = k; if (c) u.corCola.value.set(c); };
   return sombras(g);

@@ -190,6 +190,20 @@ function montar(eu, grupo) {
       return p;
     },
     materia: (idProduto, extra) => criarMateria(idProduto, extra),
+    // Troca o material de uma malha do cômodo só durante a demonstração (o original volta ao fechar).
+    trocarMaterial(malha, material) { guardar(malha); malha.material = material; },
+    // A peça que a demonstração tira do lugar perde a luz assada (calculada com ela parada) e passa a
+    // usar a luz calculada a cada quadro. O material original volta ao fechar.
+    semAssar(...nomes) {
+      for (const n of nomes) ctx.pega(n).traverse((o) => {
+        if (!o.isMesh || !o.userData.assado) return;
+        guardar(o);
+        const tira = (m) => { if (!m.lightMap) return m; const c = m.clone(); c.lightMap = null; c.userData = { ...m.userData, cascola_assado: 0 }; return c; };
+        o.material = Array.isArray(o.material) ? o.material.map(tira) : tira(o.material);
+        o.receiveShadow = true;
+        eu.desfazer.push(() => { o.receiveShadow = false; });
+      });
+    },
   };
   scene.updateMatrixWorld(true);
   def.montar(ctx);
@@ -350,4 +364,4 @@ export function irParaEtapa(id) {
 }
 
 // para testes e para abrir direto num instante: window.__demo.ir(12.5)
-if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })), tocar: () => { if (atual) atual.tocando = true; } };
+if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })), tocar: () => { if (atual) atual.tocando = true; }, camera: () => [tres?.camera.position.toArray(), tres?.controles.target.toArray()], cena: () => tres?.scene };

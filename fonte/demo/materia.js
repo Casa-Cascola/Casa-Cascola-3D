@@ -84,6 +84,35 @@ export const MATERIA = {
     cura: [['10 min', 'para ajustar a peça'], ['10–20 min', 'forma a película'], ['24–72 h', 'cura total']],
     fonte: { nome: 'Ficha técnica Cascola PL700', url: caminhoFicha(FICHAS.pl700) },
   },
+  // Não Mais Pregos: "pasta branca, homogênea", à base de resina acrílica e água (ficha técnica).
+  // Seca branco e fosco; depois de seco aceita pintura.
+  'nao-mais-pregos': {
+    estados: [
+      { cor: '#f6f4ef', rug: 0.28, verniz: 0.55 },   // pasta branca, acetinada
+      { cor: '#f1efe8', rug: 0.48, verniz: 0.22 },   // começou a endurecer
+      { cor: '#ebe8e0', rug: 0.72, verniz: 0.04 },   // curado: branco fosco
+    ],
+    relevo: { tipo: 'estria', forca: 0.5 },
+    borda: 0.05,
+    comoCura: 'Adesivo de montagem à base de resina acrílica e água: dá para ajustar a peça por até 10 minutos; depois ele começa a endurecer.',
+    cura: [['10 min', 'tempo máximo para ajustar'], ['24 h', 'resistência de 50 a 70 kgf/cm²'], ['24–72 h', 'cura total']],
+    fonte: { nome: 'Ficha técnica Não Mais Pregos', url: caminhoFicha(FICHAS['nao-mais-pregos']) },
+  },
+  // Cascorez Artesanato (PVAc em dispersão aquosa): "líquido branco, viscoso" e o "filme seco
+  // transparente", com alto brilho e flexível (ficha técnica). A opacidade cai na secagem.
+  'cascorez-artesanato': {
+    estados: [
+      { cor: '#f5f4ef', rug: 0.07, verniz: 1, opac: 0.96 },   // líquido branco, viscoso
+      { cor: '#eef2f1', rug: 0.06, verniz: 1, opac: 0.62 },   // secando: fica leitoso e translúcido
+      { cor: '#eaf2f4', rug: 0.04, verniz: 1, opac: 0.22 },   // seco: transparente, com alto brilho
+    ],
+    relevo: { tipo: 'liso', forca: 0.12 },
+    borda: 0.22,
+    filme: { escurece: 0.92, tinta: 0.78, opacMolhado: 0.9, opacSeco: 0.2, relevo: 0.3 },
+    comoCura: 'Adesivo PVAc em dispersão aquosa: sai branco e, depois de seco, fica transparente, com alto brilho e flexível.',
+    cura: [['ao aplicar', 'branca e leitosa'], ['24 h', 'seca transparente, com brilho'], ['seca', 'flexível, com alta força de colagem']],
+    fonte: { nome: 'Ficha técnica Cascola Cascorez Artesanato', url: caminhoFicha(FICHAS['cascorez-artesanato']) },
+  },
 };
 
 // Material que anda entre os estados: estado(0) fresco ... estado(n - 1) curado; aceita valores quebrados.

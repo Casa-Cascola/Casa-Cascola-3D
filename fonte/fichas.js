@@ -127,6 +127,7 @@ export const FICHAS = {
     pendencias: [
       'Fita de borda: esta ficha cita só uma demão na fita de borda, sem aplicação na madeira. A ficha do Tradicional pede duas demãos na fita e uma na madeira. Confirmar se falta a demão na madeira.',
       'Nome: o site usa "Cola de Contato Extraforte" (como na embalagem); a ficha se chama "Cascola Extra Sem Toluol".',
+      'Refilo da fita de borda: a ficha pede 24 horas antes do acabamento, mas não descreve o refilo. A demonstração corta a sobra com estilete depois das 24 horas (primeiro as pontas, depois os lados, rente à porta). Confirmar o passo e a ferramenta.',
     ],
   },
 
@@ -163,6 +164,7 @@ export const FICHAS = {
       'A ficha não informa o tempo de prensagem (o diferencial "Menos tempo de prensagem" não tem número). Nenhum tempo foi incluído.',
       'Viscosidade: a ficha traz "5000 – 7000 (25 °C)" sem unidade. O valor não foi exibido.',
       'Objeto "Gaveta de MDF" (cozinha): MDF não aparece nesta ficha (ela cita madeira e aglomerado). Confirmar.',
+      'Ferramenta: a ficha pede camada uniforme em uma das superfícies, sem dizer com quê. A demonstração da frente da gaveta (banheiro) usa pincel, do meio para as pontas (a ficha do Cascorez Extra cita trincha). Confirmar.',
     ],
   },
 

@@ -1,4 +1,4 @@
-// Entrar e sair de um cômodo (por enquanto, só o banheiro).
+// Entrar e sair de um cômodo (o banheiro e a sala).
 // O cômodo é um .glb separado (modelos/comodos/), no mesmo sistema de coordenadas da casa.
 // Ao entrar: a câmera chega até a janela, a tela escurece por um instante e a câmera
 // aparece dentro do cômodo. Lá dentro ela não atravessa as paredes nem os móveis (barreira).
@@ -93,7 +93,7 @@ function ajustarVidros(grupo) {
   const vidros = {};
   grupo.traverse((o) => {
     if (!o.isMesh || !/Vidro/i.test([].concat(o.material)[0]?.name || '') && !/Vidro/.test(o.name)) return;
-    const janela = /^Jan_/.test(o.name);
+    const janela = /^Jan_|Janela/.test(o.name);
     const chave = janela ? 'janela' : 'box';
     vidros[chave] ||= new THREE.MeshPhysicalMaterial({
       name: janela ? 'Vidro_Janela' : 'Vidro_Box',
@@ -137,8 +137,11 @@ function aliviar(grupo) {
 // BRILHO_ASSADO acerta a exposição do bake com a do site (1 = a luz do Blender sem mudança).
 const BRILHO_ASSADO = 1;
 // Peças que ficam com a luz calculada mesmo tendo sido assadas: nos tecidos o felpudo é de mapa de
-// normais e a cor fica mais fiel com a luz do site.
-const NAO_ASSAR = /Toalha|Tapete/;
+// normais e a cor fica mais fiel com a luz do site. As peças que as demonstrações da sala tiram do
+// lugar e que ficam soltas em cima de um móvel (o quadro de quebra-cabeça) também: a luz assada fica
+// presa ao lugar de origem. O rodapé solto fica assado (igual aos vizinhos) e a demonstração troca a
+// luz dele quando ele sai da parede (ctx.semAssar).
+const NAO_ASSAR = /Toalha|Tapete|Sala_Quadro_/;
 // ?semassar no endereço: o cômodo fica com a luz calculada a cada quadro (para comparar)
 let luzAssadaLigada = !new URLSearchParams(location.search).has('semassar');
 
@@ -239,7 +242,7 @@ export function sombraNasAssadas(sim) {
 
 // Os móveis e peças que a câmera não pode atravessar. Paredes, piso e forro ficam de fora:
 // quem cuida deles é a caixa do cômodo. Também ficam de fora as peças miúdas e as folhas.
-const FORA = /Parede|Piso|Teto|_Box(Dir|Esq|Fundo)|^Jan_|Espada|Samambaia|Terra|Pino|Tomada|Tapete|Frasco|Espelho|Saboneteira|Registro|Seletor|Cordao|FundoDaPorta|Alvo_|Cam_/;
+const FORA = /Parede|Piso|Teto|_Box(Dir|Esq|Fundo)|^Jan_|Vista_|Quadro_|Espada|Samambaia|Terra|Pino|Tomada|Tapete|Frasco|Espelho|Saboneteira|Registro|Seletor|Cordao|FundoDaPorta|Alvo_|Cam_/;
 function obstaculosDe(grupo) {
   const lista = [], caixa = new THREE.Box3(), tam = new THREE.Vector3();
   grupo.traverse((o) => {
@@ -362,7 +365,7 @@ function ligarDentro(id, def, { grupo, obstaculos }) {
     minP: controles.minPolarAngle, maxP: controles.maxPolarAngle, giro: controles.rotateSpeed,
   };
   camera.near = 0.03;
-  Object.assign(controles, { minDistance: 0.35, maxDistance: 2.4, minPolarAngle: 0.35, maxPolarAngle: 1.75, rotateSpeed: 0.55 });
+  Object.assign(controles, { minDistance: 0.35, maxDistance: def.orbita ?? 2.4, minPolarAngle: 0.35, maxPolarAngle: 1.75, rotateSpeed: 0.55 });
   cena.limitar({ caixa: def.caixa, obstaculos });
   // o que esconde as gotas: os móveis, menos o vidro (através dele a gota continua aparecendo)
   guardado.obstaculosVisiveis = obstaculos.filter((o) => ![].concat(o.material).some((m) => m.transparent));
