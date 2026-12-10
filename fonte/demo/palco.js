@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { $, $$, estado, produtoPorId } from '../util.js';
 import { preencher } from '../html.js';
 import { entrar, objetoDoComodo, vistaDe, luzDeTrabalho, sombraNasAssadas } from '../interior.js';
-import { Roteiro, mistura, suave } from './motor.js';
+import { Roteiro, mistura, suave, limita } from './motor.js';
 import { MATERIA, criarMateria } from './materia.js';
 import { carregarRotulos, carregarFerramentas } from './pecas.js';
 import { carregarFrascos } from './frascos.js';
@@ -48,6 +48,51 @@ function enquadramentoEm(eu, t) {
 }
 // Depois que a pessoa solta a câmera, quanto tempo (ms) até ela voltar para o roteiro
 const VOLTA_AO_ROTEIRO = 4000, VOO_DE_VOLTA = 1.4;
+
+// ---------------------------------------------------------------- ritmo de reprodução
+// A linha do tempo do roteiro avança `ritmo` segundos a cada segundo real. Cada legenda define um
+// trecho (do instante dela até a próxima). No trecho, o ritmo é a duração do trecho dividida pelo
+// tempo de leitura da legenda (LEITURA_MINIMA + caracteres x LEITURA_POR_CARACTERE), limitado entre
+// 1 e RITMO_MAXIMO: trechos com pouco texto e muita ação tocam mais rápido; trechos em que a legenda
+// já ocupa todo o tempo tocam na velocidade original. A troca de ritmo entre trechos é linear e dura
+// RAMPA_DO_RITMO segundos do roteiro, sempre dentro do trecho mais rápido (subida no começo dele,
+// descida no fim dele): o trecho mais lento, que é o que tem a legenda mais longa, fica inteiro no
+// ritmo dele, e a ferramenta não muda de velocidade de uma vez.
+const LEITURA_MINIMA = 1.0, LEITURA_POR_CARACTERE = 1 / 15, RITMO_MAXIMO = 2, RAMPA_DO_RITMO = 0.4;
+function calcularRitmo(r) {
+  const L = r.legendas;
+  return L.map((l, i) => {
+    const fim = i + 1 < L.length ? L[i + 1].t : r.dur;
+    const leitura = LEITURA_MINIMA + l.texto.length * LEITURA_POR_CARACTERE;
+    return { t0: l.t, ritmo: limita((fim - l.t) / leitura, 1, RITMO_MAXIMO) };
+  });
+}
+// ritmo no instante t do roteiro (1 antes da primeira legenda)
+function ritmoEm(eu, t) {
+  const lista = eu.ritmo || [];
+  let i = -1;
+  while (i + 1 < lista.length && lista[i + 1].t0 <= t) i++;
+  if (i < 0) return 1;
+  const atual = lista[i].ritmo, anterior = i > 0 ? lista[i - 1].ritmo : 1, seguinte = lista[i + 1];
+  let ritmo = atual;
+  // subida: vindo de um trecho mais lento, acelera no começo deste
+  if (anterior < atual) ritmo = anterior + (atual - anterior) * limita((t - lista[i].t0) / RAMPA_DO_RITMO);
+  // descida: indo para um trecho mais lento, desacelera no fim deste
+  if (seguinte && seguinte.ritmo < atual) ritmo = Math.min(ritmo, seguinte.ritmo + (atual - seguinte.ritmo) * limita((seguinte.t0 - t) / RAMPA_DO_RITMO));
+  return ritmo;
+}
+// Conversões entre tempo do roteiro e tempo real, por soma em passos de 0,05 s do roteiro
+// (integral de 1/ritmo). Usadas nos voos da câmera, que são medidos em segundos reais.
+const PASSO_DO_RITMO = 0.05;
+function segundosReais(eu, t0, t1) {
+  let real = 0;
+  for (let t = t0; t < t1; t += PASSO_DO_RITMO) real += Math.min(PASSO_DO_RITMO, t1 - t) / ritmoEm(eu, t);
+  return real;
+}
+function instanteDepois(eu, t, real) {
+  while (real > 0 && t < eu.r.dur) { real -= PASSO_DO_RITMO / ritmoEm(eu, t); t += PASSO_DO_RITMO; }
+  return Math.min(t, eu.r.dur);
+}
 
 // As demonstrações de um produto (no cômodo `comodo`, ou em todos se for null), na ordem da lista.
 export const demosDe = (produto, comodo) => Object.values(DEMOS).filter((d) => d.produto === produto && (!comodo || d.comodo === comodo));
@@ -211,6 +256,7 @@ function montar(eu, grupo) {
   eu.rotulos = [];
   raiz.traverse((o) => { if (o.userData.virarRotulo) eu.rotulos.push(o); });
   eu.r = ctx.r.fecha();
+  eu.ritmo = calcularRitmo(eu.r);
 }
 
 export function fecharDemo(trocando = false) {
@@ -261,7 +307,7 @@ function quadro(agora) {
   const dt = ultimoQuadro ? Math.min(0.1, (agora - ultimoQuadro) / 1000) : 0;
   ultimoQuadro = agora;
   if (!atual.tocando) return;
-  const t = Math.min(atual.r.dur, atual.t + dt);
+  const t = Math.min(atual.r.dur, atual.t + dt * ritmoEm(atual, atual.t));
   if (t >= atual.r.dur) atual.tocando = false;
   ir(t, false);
 }
@@ -296,8 +342,8 @@ export function ir(t, pulo = false) {
       const i = r.tomadas.indexOf(tomada), f = tomada.reto && i > 0 ? Math.min(1, (eu.t - tomada.t) / tomada.dur) : 1;
       const de = i > 0 ? tomadaDe(eu.def, r.tomadas[i - 1].nome) : destino;
       cena.enquadrar({ camera: mistura(de.camera, destino.camera, f), alvo: mistura(de.alvo, destino.alvo, f), exato: true });
-      if (f < 1 && eu.tocando) cena.voar(destino, tomada.dur * (1 - f), true);
-    } else if (!mexeu) cena.voar(destino, tomada.dur, tomada.reto);
+      if (f < 1 && eu.tocando) cena.voar(destino, segundosReais(eu, eu.t, tomada.t + tomada.dur), true);
+    } else if (!mexeu) cena.voar(destino, segundosReais(eu, tomada.t, tomada.t + tomada.dur), tomada.reto);
   }
   seguirRoteiro(eu, pulo);
   let primeiroNovo = null;
@@ -338,11 +384,11 @@ function seguirRoteiro(eu, pulo) {
   else if (toque !== m.toque) { m.toque = toque; m.fora = true; }
   if (!m.fora || !eu.tocando || cena.segurando() || cena.emVoo() || performance.now() - toque < VOLTA_AO_ROTEIRO) return;
   m.fora = false;
-  const chegada = Math.min(r.dur, eu.t + VOO_DE_VOLTA);
+  const chegada = instanteDepois(eu, eu.t, VOO_DE_VOLTA);
   cena.voar({ ...enquadramentoEm(eu, chegada), exato: true }, VOO_DE_VOLTA).then((chegou) => {
     if (!chegou || atual !== eu || !eu.tocando) return;
     const tm = r.ultima(r.tomadas, eu.t);
-    if (tm?.reto && eu.t < tm.t + tm.dur) cena.voar({ ...tomadaDe(eu.def, tm.nome), exato: true }, tm.t + tm.dur - eu.t, true);
+    if (tm?.reto && eu.t < tm.t + tm.dur) cena.voar({ ...tomadaDe(eu.def, tm.nome), exato: true }, segundosReais(eu, eu.t, tm.t + tm.dur), true);
   });
 }
 
@@ -364,4 +410,4 @@ export function irParaEtapa(id) {
 }
 
 // para testes e para abrir direto num instante: window.__demo.ir(12.5)
-if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })), tocar: () => { if (atual) atual.tocando = true; }, camera: () => [tres?.camera.position.toArray(), tres?.controles.target.toArray()], cena: () => tres?.scene };
+if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })), tocar: () => { if (atual) atual.tocando = true; }, camera: () => [tres?.camera.position.toArray(), tres?.controles.target.toArray()], cena: () => tres?.scene, legendas: () => atual?.r?.legendas.map(({ t, texto }) => ({ t, texto })), ritmo: (t) => (atual ? ritmoEm(atual, t) : 1), duracaoReal: () => (atual?.r ? segundosReais(atual, 0, atual.r.dur) : 0) };

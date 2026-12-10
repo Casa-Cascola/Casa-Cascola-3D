@@ -261,9 +261,8 @@ export default {
     r.tomada('bordaBaixo', 1.4, true).vai('rola', -1, 1.4, reto).tomada('borda', 1.1, true).vai('rola', 0, 1.1, reto).vai('rola', -2, 0.01);
     r.vai('rolo.pos', [BXM, yM, ZB + 0.06], 0.3).vai('rolo.pos', ESPERA_ROLO, 0.9).mostra('rolo', false);
 
-    // ---- 24 horas e o corte das sobras com o estilete
-    r.tomada('aberta', 1.4).cura(2).legenda('Aguarde 24 horas antes de dar acabamento.').espera(3.4);
-    r.legenda('Depois, corte a sobra da fita com um estilete, rente à porta: primeiro as pontas, depois os lados.');
+    // ---- corte das sobras com o estilete, logo depois de esfregar (antes das 24 horas de secagem)
+    r.tomada('aberta', 1.4).legenda('Logo em seguida, corte a sobra da fita com um estilete, rente à porta: primeiro as pontas, depois os lados.');
     // a sobra cai: afasta da porta (o estilete já saiu de perto), cai acelerando até o tapete e deita
     const cai = (nome, afasta) => {
       const s = soltas[nome], p0 = s.pos, fora = [p0[0] + afasta[0], p0[1] + afasta[1], p0[2] + afasta[2]];
@@ -308,7 +307,10 @@ export default {
     // de perto na borda (o tapete fica fora do quadro): as sobras são recolhidas do tapete
     r.tomada('borda', 1.4).legenda('A fita fica rente às faces da porta.').espera(1.6);
     for (const nome of Object.keys(soltas)) r.mostra('solta_' + nome, false);
-    r.espera(1.8);
+    r.espera(0.4);
+
+    // ---- secagem: 24 horas depois do corte, antes do acabamento
+    r.tomada('aberta', 1.4).cura(2).legenda('Aguarde 24 horas antes de dar acabamento.').espera(3.4);
 
     r.etapa('resultado').tomada('geral', 1.6).vai('porta.rot', [0, 0, 0], 1.6);
     r.legenda('Fita de borda colada e refilada: depois das 24 horas, a peça já pode receber acabamento e esforço.').espera(4.6);

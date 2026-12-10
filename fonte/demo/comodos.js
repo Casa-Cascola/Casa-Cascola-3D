@@ -43,8 +43,8 @@ export const COMODOS3D = {
   sala: {
     arquivo: 'sala',
     caixa: [-0.40, 0.03, -0.30, 4.85, 2.73, 3.85],
-    vista: { camera: [0.15, 1.62, 3.35], alvo: [2.85, 0.88, 0.85], exato: true },
-    vistaRetrato: { camera: [0.05, 1.62, 3.5], alvo: [2.8, 0.85, 0.9], exato: true },
+    vista: { camera: [0.70, 1.65, 3.40], alvo: [2.85, 0.88, 0.85], exato: true },
+    vistaRetrato: { camera: [0.55, 1.75, 3.75], alvo: [3.12, 0.85, 1.0], exato: true },
     chegada: { camera: [1.5, 1.5, 3.5], alvo: [2.2, 1.2, 1.6], exato: true },
     fora: { camera: [1.8, 1.6, 7.4], alvo: [1.8, 1.45, 4.0] },
     encosta: { camera: [1.8, 1.45, 4.45], alvo: [1.8, 1.4, 3.0] },
@@ -53,7 +53,7 @@ export const COMODOS3D = {
     orbita: 4.3,
     pontos: [
       { demo: 'sala-quadro', nome: 'Quadro de quebra-cabeça', pos: [4.60, 0.56, 1.80] },
-      { demo: 'sala-rodape', nome: 'Rodapé', pos: [1.40, 0.10, -0.27] },
+      { demo: 'sala-rodape', nome: 'Rodapé', pos: [1.80, 0.10, -0.27] },
     ],
   },
 };

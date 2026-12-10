@@ -127,7 +127,7 @@ export const FICHAS = {
     pendencias: [
       'Fita de borda: esta ficha cita só uma demão na fita de borda, sem aplicação na madeira. A ficha do Tradicional pede duas demãos na fita e uma na madeira. Confirmar se falta a demão na madeira.',
       'Nome: o site usa "Cola de Contato Extraforte" (como na embalagem); a ficha se chama "Cascola Extra Sem Toluol".',
-      'Refilo da fita de borda: a ficha pede 24 horas antes do acabamento, mas não descreve o refilo. A demonstração corta a sobra com estilete depois das 24 horas (primeiro as pontas, depois os lados, rente à porta). Confirmar o passo e a ferramenta.',
+      'Refilo da fita de borda: a ficha não descreve o refilo. Ordem confirmada pelo engenheiro de aplicação (10/12/2026): a sobra é cortada logo depois de esfregar a fita, antes das 24 horas de secagem. A demonstração usa estilete (primeiro as pontas, depois os lados, rente à porta); falta confirmar a ferramenta.',
     ],
   },
 

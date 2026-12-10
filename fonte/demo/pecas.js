@@ -106,10 +106,6 @@ export function carregarFerramentas(carregar) {
     console.warn('A pistola do Blender não carregou; as demonstrações usam a pistola simples.', e);
     return null;
   });
-  carregandoEspatula ||= carregar(ARQUIVO_ESPATULA).then((m) => (espatulaBlender = m), (e) => {
-    console.warn('A espátula dentada do Blender não carregou; as demonstrações usam a espátula feita em código.', e);
-    return null;
-  });
   carregandoEstilete ||= carregar(ARQUIVO_ESTILETE).then((m) => (estileteBlender = m), (e) => {
     console.warn('O estilete do Blender não carregou; as demonstrações usam o estilete feito em código.', e);
     return null;
@@ -118,7 +114,7 @@ export function carregarFerramentas(carregar) {
     console.warn('O sargento do Blender não carregou; as demonstrações usam o sargento feito em código.', e);
     return null;
   });
-  return Promise.all([carregandoPistola, carregandoPincel, carregandoEspatula, carregandoEstilete, carregandoSargento]);
+  return Promise.all([carregandoPistola, carregandoPincel, carregandoEstilete, carregandoSargento]);
 }
 
 // ---------------------------------------------------------------- estilete do Blender
@@ -187,28 +183,6 @@ export function sargentoCascola(maximo = 0.14, garganta = GARGANTA_BLENDER) {
   g.userData.abrir = (v) => { movel.position.x = v; };
   g.userData.girar = (a) => { manopla.rotation.x = a; };
   g.userData.abrir(maximo);
-  return g;
-}
-
-// ---------------------------------------------------------------- espátula dentada do Blender
-// A espátula de plástico modelada no Blender (espatula_dentada.blend -> modelos/ferramentas/
-// espatula_dentada.glb, pelo ferramentas/exportar_espatula.py): ponta dos dentes na origem, cabo para
-// +Y, largura (10 cm) ao longo de X, espessura ao longo de Z, a mesma pose da espatula() de código.
-const ARQUIVO_ESPATULA = 'modelos/ferramentas/espatula_dentada.glb';
-let espatulaBlender = null, carregandoEspatula = null;
-// Entalhes da espátula (medidos na espatula_dentada.blend, em metros, escala 1): 17 entalhes de
-// 1,2 mm de largura e 2,6 mm de fundo, com o centro em x = k · 5,575 mm (k = -8 ... 8). A cola passa
-// pelos entalhes e fica em filetes; os dentes raspam o resto até uma camada fina.
-export const ENTALHES_ESPATULA = { passo: 0.005575, k: 8, largura: 0.0012, fundo: 0.0026, largura_total: 0.0996 };
-
-// Espátula dentada na escala pedida (1 = 10 cm de largura). Sem o arquivo, uma espátula lisa de
-// plástico com a mesma largura.
-export function espatulaDentada(escala = 1) {
-  if (!espatulaBlender) return espatula(0.0996 * escala, { corLamina: '#ecebe6', corCabo: '#ecebe6', comprimento: 0.09 * escala });
-  const g = new THREE.Group(), modelo = espatulaBlender.clone(true);
-  modelo.scale.setScalar(escala);
-  modelo.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  g.add(modelo);
   return g;
 }
 
