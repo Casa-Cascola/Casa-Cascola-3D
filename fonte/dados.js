@@ -193,7 +193,7 @@ export const OBJETOS = [
   { id: 'banheiro-saboneteira', produto: 'pl600', comodo: 'banheiro', nome: 'Saboneteira', imagem: 'saboneteira', demo: 'banheiro-saboneteira' },
   { id: 'fachada-pedra', produto: 'pl600', comodo: 'jardim', nome: 'Pedra do revestimento', imagem: 'teste' },
   { id: 'banheiro-espelho', produto: 'pl700', comodo: 'banheiro', nome: 'Espelho', imagem: 'espelho', demo: 'banheiro-espelho' },
-  { id: 'banheiro-bancada', produto: 'pl700', comodo: 'banheiro', nome: 'Bancada de mármore', imagem: 'bancada', demo: 'banheiro-bancada' },
+  // { id: 'banheiro-bancada', produto: 'pl700', comodo: 'banheiro', nome: 'Bancada de mármore', imagem: 'bancada', demo: 'banheiro-bancada' },   // fora por enquanto (ver demo/demos.js)
   { id: 'lavanderia-tanque', produto: 'silicone-uso-geral', comodo: 'lavanderia', nome: 'Tanque', imagem: 'teste' },
   { id: 'fachada-janela', produto: 'silicone-uso-geral', comodo: 'jardim', nome: 'Janela da sala', imagem: 'teste' },
   { id: 'banheiro-vaso', produto: 'silicone-banheiro-cozinha', comodo: 'banheiro', nome: 'Vaso sanitário', imagem: 'vaso', demo: 'banheiro-vaso' },

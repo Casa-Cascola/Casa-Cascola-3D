@@ -29,7 +29,7 @@ export const COMODOS3D = {
       { demo: 'banheiro-vaso', nome: 'Vaso sanitário', pos: [3.40, 3.30, -2.45] },
       { demo: 'banheiro-box', nome: 'Box', pos: [3.885, 3.85, -3.80] },
       { demo: 'banheiro-espelho', nome: 'Espelho', pos: [3.30, 4.42, -3.79] },
-      { demo: 'banheiro-bancada', nome: 'Bancada', pos: [3.10, 4.12, -3.36] },
+      // { demo: 'banheiro-bancada', nome: 'Bancada', pos: [3.10, 4.12, -3.36] },   // fora por enquanto (ver demos.js)
       { demo: 'banheiro-fita-borda', nome: 'Fita de borda da porta', pos: [3.10, 3.88, -3.33] },
       { demo: 'banheiro-gabinete', nome: 'Frente da gaveta', pos: [2.80, 3.81, -3.33] },
       { demo: 'banheiro-saboneteira', nome: 'Saboneteira', pos: [4.43, 4.22, -3.70] },

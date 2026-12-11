@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilFita, perfilRedondo } from '../cordao.js';
 import { embalagem, pincelCascola, fundoNaDirecao, rolete, lixa, pano, estilete, girar, orientar } from '../pecas.js';
+import { pincelar, vaiEVem, tomadaDoContato } from '../pinceladas.js';
 import { reto, mistura, limita } from '../motor.js';
 
 // Eixo da dobradiça: vertical, no canto da frente e da direita da porta. A porta abre para fora e o
@@ -179,16 +180,13 @@ export default {
     const BANCADA = 4.00, NA_BANCADA = { pos: [3.46, BANCADA + 0.011, -3.62], rot: girar([0.5, 0, 0.87], [0, 1, 0]) };
     const BIS_APLICA = girar([0.15, 0.45, 1], [1, 0, 0]);          // bico na superfície, corpo para a frente e para cima
     r.objeto('bis', bis, NA_BANCADA);
-    // pincel: cerdas na superfície, cabo para trás do movimento (ângulo i) e um pouco para a
-    // esquerda (-X): do lado direito fica a fita
-    const giroPincel = (m, i = 0.62) => girar([-0.15, -m[1] * Math.sin(i), Math.cos(i)], m);
-    const SOBE = giroPincel([0, 1, 0]), DESCE = giroPincel([0, -1, 0]);
+    // pincel: cerdas na superfície, cabo para trás do movimento e um pouco para a esquerda (-X): do
+    // lado direito fica a fita. As poses das pinceladas vêm de pincelar() (pinceladas.js); SOBE é a
+    // pose de espera (cabo 36° para baixo, lado +Y).
+    const SOBE = girar([-0.15, -Math.sin(0.62), Math.cos(0.62)], [0, 1, 0]);
     const ESPERA_PINCEL = [3.25, 4.3, -2.6];
-    // distância das pontas das cerdas até a superfície (normal +Z) na passada: inclinado, o pincel
-    // encosta pelo canto das cerdas, que fica mais perto da borda que a ponta do meio
     const quatDe = (pose) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...pose));
-    const ENCOSTA = 0.0003 + Math.max(fundoNaDirecao(trincha, quatDe(SOBE), [0, 0, 1]), fundoNaDirecao(trincha, quatDe(DESCE), [0, 0, 1]));
-    r.objeto('pincel', trincha, { pos: ESPERA_PINCEL, rot: SOBE, vis: false });
+    r.objeto('pincel', trincha, { pos: ESPERA_PINCEL, rot: SOBE, vis: false, quaternio: true });
     const ESPERA_ROLO = [3.45, 4.35, -2.6];
     // ---- estilete: ponta da lâmina na origem, corpo para +Y, fio para +Z (lado do movimento). Em cada
     // corte a lâmina fica quase deitada na face da porta, com o corpo 20° para fora dela (para o corpo
@@ -218,16 +216,22 @@ export default {
       r.vai('bis.pos', [xPlano, yM + MEIA, FRENTE], 0.5).vai('bis.pos', [NA_BANCADA.pos[0], ACIMA, FRENTE], 0.6).anima('bis.rot', NA_BANCADA.rot, 1.0);
       r.vai('bis.pos', [NA_BANCADA.pos[0], ACIMA, NA_BANCADA.pos[2]], 0.7).vai('bis.pos', NA_BANCADA.pos, 0.4);
     };
-    // o pincel espalha no plano z = zPlano, em x = xPlano: do meio para cima e do meio para baixo;
-    // a câmera (tomadas `quadro`, `quadro`Cima e `quadro`Baixo) acompanha cada passada
-    const pincelada = (xPlano, zPlano, ca, cb, quadro) => {
-      r.mostra('pincel').vai('pincel.pos', [xPlano, yM, zPlano + 0.06], 1.0).vai('pincel.pos', [xPlano, yM, zPlano + ENCOSTA], 0.3);
-      r.tomada(quadro + 'Cima', 1.8, true).anima(ca, 1, 1.8, reto).vai('pincel.pos', [xPlano, yE, zPlano + ENCOSTA], 1.8, reto);
+    // o pincel espalha no plano z = zPlano, em x = xPlano: vai e vem do meio para cima e do meio para
+    // baixo (cada ida avança 15 cm e cada volta recua 8 cm); entre as metades levanta 1,2 cm e volta
+    // ao meio. A câmera (tomadas `quadro`Cima e `quadro`Baixo) acompanha o contato de cada metade.
+    const trajeto = vaiEVem(0, 1, 0.15 / (yE - yM), 0.08 / (yE - yM));
+    const pincelada = (xPlano, zPlano, ca, cb, quadro, semente) => {
+      const base = { obj: trincha, normal: [0, 0, 1], extra: [-0.15, 0, 0], lado: [0, 1, 0], trajeto, velocidade: 0.4, inclinaVolta: 0.3, lateral: 0.0004 };
+      r.mostra('pincel');
+      const cima = pincelar(r, { ...base, de: [xPlano, yM, zPlano], para: [xPlano, yE, zPlano], cobertura: ca, semente,
+        entrada: { altura: 0.06, dur: 1.2 }, saida: { altura: 0.012, dur: 0.2 } });
+      tomadaDoContato(r, quadro + 'Cima', cima);
       r.tomada(quadro, 1.0);
-      r.vai('pincel.pos', [xPlano, yE + 0.01, zPlano + 0.05], 0.35).anima('pincel.rot', DESCE, 0.6).vai('pincel.pos', [xPlano, yM, zPlano + 0.05], 0.45).vai('pincel.pos', [xPlano, yM, zPlano + ENCOSTA], 0.3);
-      r.tomada(quadro + 'Baixo', 1.8, true).anima(cb, 1, 1.8, reto).vai('pincel.pos', [xPlano, yS, zPlano + ENCOSTA], 1.8, reto);
+      const baixo = pincelar(r, { ...base, de: [xPlano, yM, zPlano], para: [xPlano, yS, zPlano], cobertura: cb, semente: semente + 1,
+        entrada: { altura: 0.012, dur: 0.5 }, saida: { altura: 0.06, dur: 0.4 } });
+      tomadaDoContato(r, quadro + 'Baixo', baixo);
       r.tomada(quadro, 1.2);
-      r.vai('pincel.pos', [xPlano, yS - 0.01, zPlano + 0.06], 0.4).anima('pincel.rot', SOBE, 0.6).vai('pincel.pos', ESPERA_PINCEL, 0.9).mostra('pincel', false);
+      r.anima('pincel.rot', SOBE, 0.6).vai('pincel.pos', ESPERA_PINCEL, 0.9).mostra('pincel', false);
     };
 
     // ---- roteiro
@@ -246,10 +250,10 @@ export default {
     r.tomada('borda', 1.4).legenda('Aplique a Extraforte nas duas partes. Faça uma linha no meio da borda do MDF.');
     bisnagaLinha(BXM, ZB, 'bisB');
     r.legenda('Com o pincel, espalhe uma demão fina, do meio para as pontas.');
-    pincelada(BXM, ZB, 'mA', 'mB', 'borda');
+    pincelada(BXM, ZB, 'mA', 'mB', 'borda', 1);
     r.tomada('fita', 1.4).legenda('Faça o mesmo no verso da fita: uma linha no meio e o pincel do meio para as pontas.');
     bisnagaLinha(FXM, FZ, 'bisF');
-    pincelada(FXM, FZ, 'vA', 'vB', 'fita');
+    pincelada(FXM, FZ, 'vA', 'vB', 'fita', 3);
     r.tomada('aberta', 1.4).legenda('Aguarde 10 minutos para secar: o filme perde o brilho de molhado. É o ponto de colagem.');
     r.cura(0).vai('ponto', 2, 5);
     r.tomada('borda', 1.4).legenda('Junte as partes na posição exata: as duas faces se unem na hora.');
@@ -317,16 +321,7 @@ export default {
     r.legenda('Resistente à umidade, perfeita para colagens curvas e sem toluol.').destaca().espera(4.2);
 
     // ---- a cada quadro
-    const dW = new THREE.Vector3(), qi = new THREE.Quaternion(), eixo = new THREE.Vector3(), lado = new THREE.Vector3();
-    // cerdas: as pontas ficam para trás do movimento (dobra no referencial do pincel) e abrem com a pressão
-    const curvar = (mov, pressao) => {
-      dW.copy(mov).multiplyScalar(-0.004);
-      qi.copy(trincha.quaternion).invert(); dW.applyQuaternion(qi);
-      // as três componentes no espaço do pincel: o deslocamento fica paralelo à borda (sem entrar nela)
-      trincha.userData.dobrar(dW.x, dW.z, dW.y * pressao + pressao * 0.0011);
-      trincha.userData.abrir(pressao * 0.16);
-    };
-    const subindo = new THREE.Vector3(0, 1, 0), descendo = new THREE.Vector3(0, -1, 0), parado = new THREE.Vector3();
+    const eixo = new THREE.Vector3(), lado = new THREE.Vector3();
     r.liga((v, t) => {
       destaque.material.opacity = 0.42 * v('destaque') * (0.8 + 0.2 * Math.sin(t * 3.2));
       destaque.visible = v('destaque') > 0.01;
@@ -349,9 +344,7 @@ export default {
       const a = v('mA'), b = v('mB'), va = v('vA'), vb = v('vB');
       linhas(bordaCima, bordaBaixo, filmeMdf, v('bisB'), a, b);
       linhas(fitaCima, fitaBaixo, filmeFita, v('bisF'), va, vb);
-      const pinta = [a, b, va, vb].some((k) => k > 0 && k < 1);
-      const sobe = (a > 0 && a < 1) || (va > 0 && va < 1);
-      curvar(pinta ? (sobe ? subindo : descendo) : parado, pinta ? 1 : 0);
+      // cerdas: a dobra e a abertura vêm de pinceladas.js; aqui só molham de cola
       trincha.userData.molhar(Math.min(1, (a + b + va + vb) * 3), '#cfa95e');
       filmeMdfMat.estado(v('ponto')); filmeFitaMat.estado(v('ponto'));
       cola.estado(v('ponto'));

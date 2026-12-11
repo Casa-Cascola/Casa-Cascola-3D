@@ -3,7 +3,9 @@
 import banheiroVaso from './demos/banheiro-vaso.js';
 import banheiroBox from './demos/banheiro-box.js';
 import banheiroEspelho from './demos/banheiro-espelho.js';
-import banheiroBancada from './demos/banheiro-bancada.js';
+// Bancada (PL700) fora do site por enquanto: falta a imagem do silicone certo. Para voltar, tire o
+// comentário deste import, da entrada na lista abaixo, do ponto em comodos.js e do objeto em dados.js.
+// import banheiroBancada from './demos/banheiro-bancada.js';
 import banheiroPortaToalha from './demos/banheiro-porta-toalha.js';
 import banheiroSaboneteira from './demos/banheiro-saboneteira.js';
 import banheiroFitaBorda from './demos/banheiro-fita-borda.js';
@@ -11,5 +13,5 @@ import banheiroGabinete from './demos/banheiro-gabinete.js';
 import salaQuadro from './demos/sala-quadro.js';
 import salaRodape from './demos/sala-rodape.js';
 
-const lista = [banheiroVaso, banheiroBox, banheiroEspelho, banheiroBancada, banheiroPortaToalha, banheiroSaboneteira, banheiroFitaBorda, banheiroGabinete, salaQuadro, salaRodape];
+const lista = [banheiroVaso, banheiroBox, banheiroEspelho, /* banheiroBancada, */ banheiroPortaToalha, banheiroSaboneteira, banheiroFitaBorda, banheiroGabinete, salaQuadro, salaRodape];
 export const DEMOS = Object.fromEntries(lista.map((d) => [d.id, d]));

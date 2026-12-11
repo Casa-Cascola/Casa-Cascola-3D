@@ -11,6 +11,8 @@
 //   r.objeto('pano', malha)               liga um objeto 3D às trilhas pano.pos / .rot / .esc / .vis
 //   r.liga((v, t) => { … })               código que roda a cada quadro, lendo v('chave')
 
+import * as THREE from 'three';
+
 export const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 export const reto = (t) => t;
 export const freia = (t) => 1 - Math.pow(1 - t, 3);
@@ -61,15 +63,24 @@ export class Roteiro {
 
   // Liga um objeto 3D: a posição, a rotação (Euler XYZ, em radianos), a escala e a
   // visibilidade dele passam a vir das trilhas `nome.pos`, `nome.rot`, `nome.esc`, `nome.vis`.
-  objeto(nome, obj, { pos, rot, vis } = {}) {
+  // Com `quaternio`, a rotação entre dois valores da trilha é interpolada por slerp (o caminho mais
+  // curto entre as duas orientações) em vez de ângulo a ângulo; perto de 90° no eixo Y do Euler, duas
+  // orientações vizinhas podem ter ângulos X e Z bem diferentes, e a interpolação por componente
+  // faria o objeto girar no meio do trecho.
+  objeto(nome, obj, { pos, rot, vis, quaternio = false } = {}) {
     (this.objetos ||= new Set()).add(nome);
     this.inicio(nome + '.pos', pos || obj.position.toArray());
     this.inicio(nome + '.rot', rot || [obj.rotation.x, obj.rotation.y, obj.rotation.z]);
     this.inicio(nome + '.esc', obj.scale.toArray());
     this.inicio(nome + '.vis', vis === false ? 0 : 1);
-    return this.liga((v) => {
+    const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ea = new THREE.Euler(), eb = new THREE.Euler();
+    return this.liga((v, t) => {
       obj.position.fromArray(v(nome + '.pos'));
-      const e = v(nome + '.rot'); obj.rotation.set(e[0], e[1], e[2]);
+      if (quaternio) {
+        const { de, para, k } = this.trechoEm(nome + '.rot', t);
+        qa.setFromEuler(ea.set(de[0], de[1], de[2])); qb.setFromEuler(eb.set(para[0], para[1], para[2]));
+        obj.quaternion.slerpQuaternions(qa, qb, k);
+      } else { const e = v(nome + '.rot'); obj.rotation.set(e[0], e[1], e[2]); }
       obj.scale.fromArray(v(nome + '.esc'));
       obj.visible = v(nome + '.vis') > 0.5;
     });
@@ -116,6 +127,15 @@ export class Roteiro {
     if (!s) return tr.inicial;
     const k = s.t1 > s.t0 ? limita((t - s.t0) / (s.t1 - s.t0)) : 1;
     return k >= 1 ? s.para : mistura(s.de, s.para, s.curva(k));
+  }
+  // valores de partida e de chegada do trecho da trilha no instante t, e a fração (já com a curva)
+  trechoEm(chave, t) {
+    const tr = this.trilhas.get(chave);
+    let s = null;
+    for (let i = tr.trechos.length - 1; i >= 0; i--) if (tr.trechos[i].t0 <= t) { s = tr.trechos[i]; break; }
+    if (!s) return { de: tr.inicial, para: tr.inicial, k: 1 };
+    const k = s.t1 > s.t0 ? limita((t - s.t0) / (s.t1 - s.t0)) : 1;
+    return { de: s.de, para: s.para, k: k >= 1 ? 1 : s.curva(k) };
   }
   aplica(t) {
     const v = (chave) => this.valor(chave, t);

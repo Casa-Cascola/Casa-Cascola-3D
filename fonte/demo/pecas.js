@@ -240,6 +240,7 @@ export function pincelCascola(escala = 1) {
   g.userData.dobrar = (dx, dz, dy = 0) => u.dobra.value.set(dx / escala, dy / escala, dz / escala);
   g.userData.abrir = (k) => { u.abre.value = k; };
   g.userData.molhar = (k, c) => { u.cola.value = k; if (c) u.corCola.value.set(c); };
+  g.userData.cerdas = u;                         // valores atuais do shader (dobra, abertura), lidos na conferência
   return g;
 }
 

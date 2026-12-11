@@ -20,7 +20,8 @@
 // centrado em x = 1,40, y = 1,55.
 import * as THREE from 'three';
 import { Caminho, criarCordao, criarCamada, perfilRedondo } from '../cordao.js';
-import { embalagem, pincelCascola, fundoNaDirecao, pano, seguirCaminho, girar } from '../pecas.js';
+import { embalagem, pincelCascola, pano, seguirCaminho, girar } from '../pecas.js';
+import { pincelar } from '../pinceladas.js';
 import { reto, limita } from '../motor.js';
 import { relevo } from '../materia.js';
 
@@ -231,23 +232,19 @@ export default {
     const APLICA = girar([-0.35, 0.9, -0.22], [-0.75, 0, -0.66]);     // bico para baixo, corpo para trás (para a sala)
     const ESPERA = [4.22, 0.84, 1.60];
     r.objeto('frasco', frasco, { pos: ESPERA, rot: EM_PE_FRASCO, vis: false });
-    // pincel: cerdas na figura, cabo inclinado para trás do movimento (dw = +1 anda para +z do mundo,
-    // -1 para -z). A largura das cerdas fica sempre em +x: o giro é só em volta de X, e a troca de
-    // sentido não faz o cabo girar de lado.
+    // pincel: cerdas na figura (normal +Y), largura das cerdas em +x e lado da ferramenta fixo em +z do
+    // mundo; nas pinceladas o cabo balança para trás do movimento (pinceladas.js). poseDe(dw) é a pose
+    // de espera (cabo inclinado para -dw em z).
     const poseDe = (dw, i = 0.62) => girar([0, Math.cos(i), -dw * Math.sin(i)], [0, dw * Math.sin(i), Math.cos(i)]);
     const ESPERA_PINCEL = [4.20, 0.82, 1.70];
-    // altura das pontas das cerdas na passada: inclinado, o pincel encosta pelo canto das cerdas, que
-    // fica abaixo da ponta do meio; a origem sobe o tanto que esse canto desce, mais 0,3 mm
-    const quatDe = (pose) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...pose));
-    const NA_FIGURA = ESP + 0.0003 + Math.max(fundoNaDirecao(trincha, quatDe(poseDe(1))), fundoNaDirecao(trincha, quatDe(poseDe(-1))));
-    r.objeto('pincel', trincha, { pos: ESPERA_PINCEL, rot: poseDe(-1), vis: false });
+    r.objeto('pincel', trincha, { pos: ESPERA_PINCEL, rot: poseDe(-1), vis: false, quaternio: true });
     // pano: três passadas em zigue-zague sobre a figura
     const zigue = [MZ - 0.04, 0, -MZ + 0.04].flatMap((z, i) => (i % 2 ? [[-MX + 0.04, z], [MX - 0.04, z]] : [[MX - 0.04, z], [-MX + 0.04, z]]));
     seguirCaminho(r, 'pano', trapo, new Caminho(zigue.map(([x, z]) => mundo(x, ESP + 0.0005, z)), { normal: [0, 1, 0] }), {
       inclina: 0, repouso: { desloca: [0.35, 0.25, 0.25] }, saida: { desloca: [0.35, 0.25, 0.2] },
     });
     r.inicio('pano.vis', 0);
-    for (const [k, v] of Object.entries({ agita: 0, aperta: 0, fS: 0, cura: 0, moldura: 0, pincelando: 0 })) r.inicio(k, v);
+    for (const [k, v] of Object.entries({ agita: 0, aperta: 0, fS: 0, cura: 0, moldura: 0 })) r.inicio(k, v);
     for (let i = 0; i < 2 * FAIXAS; i++) r.inicio('f' + i, 0);
     const chegar = (nome) => r.mostra(nome).vai(nome + '.livre', 0, 1.0);
     const terminar = (nome) => r.vai(nome + '.recuo', 0.06, 0.3).vai(nome + '.livre', 1, 0.8).mostra(nome, false).vai(nome + '.recuo', 0, 0.01);
@@ -277,16 +274,20 @@ export default {
     r.viaja('frasco', ESPERA, EM_PE_FRASCO, { dur: 1.4, sobe: 0.1 }).mostra('frasco', false);
     r.legenda('Com o pincel, passe a cola sobre toda a ilustração, do centro para as bordas.');
     r.tomada('pincel', 1.2).mostra('pincel');
-    // cada faixa: do centro para uma ponta e, de novo do centro, para a outra (d é o sentido local; no
-    // mundo o quadro está girado, e o pincel anda para -d)
+    // cada faixa (na ORDEM, do meio para as bordas): uma pincelada longa do centro até a borda +z local
+    // e, sem levantar, outra de volta, passando pelo centro, até a borda -z local; entre as faixas o
+    // pincel levanta 3 cm (o salto fica no ritmo da demonstração; só o contato fica em ritmo natural).
+    // Cada metade tem a sua trilha de cobertura (f2n e f2n+1).
+    const BORDA = MZ - 0.006;
     ORDEM.forEach((i, n) => {
-      for (const d of [1, -1]) {
-        const k = 2 * n + (d > 0 ? 0 : 1), primeira = k === 0, dur = primeira ? 0.9 : 0.55;
-        r.viaja('pincel', mundo(xFaixa(i), NA_FIGURA, -d * 0.004), poseDe(-d), { dur: primeira ? 1.2 : 0.32, sobe: 0.02 });
-        r.vai('pincelando', -d, 0.01).anima('f' + k, 1, dur, reto).vai('pincel.pos', mundo(xFaixa(i), NA_FIGURA, d * (MZ - 0.006)), dur, reto).vai('pincelando', 0, 0.01);
-        if (n === 1 && d < 0) r.tomada('cola', 2.5);
-        if (n === 5 && d < 0) r.tomada('detalhe', 2.5);
-      }
+      const centro = mundo(xFaixa(i), ESP, 0);
+      const base = { obj: trincha, normal: [0, 1, 0], lado: [0, 0, 1], velocidade: 0.8, inclinaIda: 0.5, lateral: 0.0015 };
+      pincelar(r, { ...base, de: centro, para: mundo(xFaixa(i), ESP, BORDA), trajeto: [0, 1], cobertura: 'f' + 2 * n, semente: 11 + n,
+        entrada: n === 0 ? { altura: 0.05, dur: 1.2 } : { altura: 0.03, dur: 0.4 } });
+      pincelar(r, { ...base, de: centro, para: mundo(xFaixa(i), ESP, -BORDA), trajeto: [-1, 1], cobertura: 'f' + (2 * n + 1), semente: 31 + n,
+        saida: { altura: 0.03, dur: 0.18 } });
+      if (n === 1) r.tomada('cola', 2.5);
+      if (n === 5) r.tomada('detalhe', 2.5);
     });
     r.viaja('pincel', ESPERA_PINCEL, poseDe(-1), { dur: 1.0, sobe: 0.04 }).mostra('pincel', false);
     r.tomada('brilho', 1.8).legenda('Molhada, a cola é branca. Depois de 24 horas, seca transparente, sem deixar vestígios.');
@@ -303,7 +304,7 @@ export default {
     r.tomada('fim', 2).espera(2.6);
 
     // ---- a cada quadro
-    const q = new THREE.Quaternion(), dW = new THREE.Vector3(), qi = new THREE.Quaternion();
+    const q = new THREE.Quaternion(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3();
     r.liga((v, t) => {
       // quadro: posição no mundo e giro (deitado -> de pé)
       quadro.position.fromArray(v('quadro_lugar'));
@@ -320,13 +321,12 @@ export default {
         pedacos[i].userData.mostrar(0, leva > 0 ? 1 - leva : limita(fS * FAIXAS - j));   // (0, 0) esconde
       }
       for (let k = 0; k < 2 * FAIXAS; k++) camada.userData.progresso(k, v('f' + k));
-      // pincel: cerdas para trás do movimento, abertas com a pressão, molhadas de branco
-      const d = v('pincelando');
-      dW.set(0, 0, d).multiplyScalar(-0.004); qi.copy(trincha.quaternion).invert(); dW.applyQuaternion(qi);
-      trincha.userData.dobrar(dW.x, dW.z, Math.abs(d) * 0.002);
-      trincha.userData.abrir(Math.abs(d) * 0.16);
+      // pincel: a dobra e a abertura vêm de pinceladas.js; aqui as cerdas molham de branco
       trincha.userData.molhar(limita(v('f0') * 3), '#f3f1ea');
-      // cordão empurrado: na frente das cerdas, no sentido do movimento; diminui do centro para a borda
+      // cordão empurrado: na frente das cerdas, no sentido do movimento em z (velocidade do pincel na
+      // trilha, em 0,05 s), só com o pincel apoiado; diminui do centro para a borda
+      p1.fromArray(r.valor('pincel.pos', t)); p0.fromArray(r.valor('pincel.pos', Math.max(0, t - 0.05)));
+      const vz = (p1.z - p0.z) / 0.05, d = v('pincel.pressao') > 0.5 && Math.abs(vz) > 0.05 ? Math.sign(vz) : 0;
       frente.visible = d !== 0;
       if (d !== 0) {
         const anda = Math.min(1, Math.abs(trincha.position.z - PZ) / MZ);

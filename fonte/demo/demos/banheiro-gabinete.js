@@ -14,7 +14,8 @@
 // que é feito com ela aberta usa aberta(p) = p + (0, 0, SAI).
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilRedondo, perfilFita } from '../cordao.js';
-import { embalagem, pincelCascola, fundoNaDirecao, pano, sargentoCascola, seguirCaminho, girar } from '../pecas.js';
+import { embalagem, pincelCascola, pano, sargentoCascola, seguirCaminho, girar } from '../pecas.js';
+import { pincelar } from '../pinceladas.js';
 import { frascoPVA } from '../frascos.js';
 import { reto, limita } from '../motor.js';
 
@@ -149,14 +150,10 @@ export default {
     const ESPERA_FRASCO = [2.45, 4.12, -2.82];
     r.objeto('frasco', frasco, { pos: ESPERA_FRASCO, rot: FRASCO_ROT, vis: false });
     // pincel: cerdas na face (normal +Z), largura das cerdas na vertical (Y), cabo para fora da face e
-    // 36° para trás do movimento (sentido d em X) e um pouco para cima. ENCOSTA é a distância da origem
-    // (ponta do meio das cerdas) até a face quando o ponto mais baixo das cerdas inclinadas encosta.
-    const giroPincel = (d, i = 0.62) => girar([-d * Math.sin(i), 0.55, Math.cos(i)], [d, 0, 0]);
-    const PARA_E = giroPincel(-1), PARA_D = giroPincel(1);
-    const quatDe = (pose) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...pose));
-    const ENCOSTA = 0.0003 + Math.max(fundoNaDirecao(trincha, quatDe(PARA_E), [0, 0, 1]), fundoNaDirecao(trincha, quatDe(PARA_D), [0, 0, 1]));
+    // um pouco para cima; a pose de cada pincelada vem de pincelar() (pinceladas.js). Pose de espera:
+    // cabo 36° para a direita, lado +X.
     const ESPERA_PINCEL = [2.48, 4.15, -2.85];
-    r.objeto('pincel', trincha, { pos: ESPERA_PINCEL, rot: PARA_E, vis: false });
+    r.objeto('pincel', trincha, { pos: ESPERA_PINCEL, rot: girar([Math.sin(0.62), 0.55, Math.cos(0.62)], [1, 0, 0]), vis: false, quaternio: true });
     // sargentos: sapata fixa na face de dentro da contrafrente (z = ZCI com a gaveta aberta), a
     // móvel na frente; a barra passa por cima da emenda. Eixo X do sargento -> +Z da casa.
     const GRAMPO_Y = 3.826, GRAMPO_X = [2.70, 2.91];
@@ -192,22 +189,22 @@ export default {
     r.vai('frasco.pos', aberta([LX0, CYM + 0.04, ZC + 0.05]), 0.9).vai('frasco.pos', aberta([LX0, CYM, ZC + 0.0065]), 0.4);
     r.anima('aperta', 1, 0.3).anima('fS', 1, 2.6, reto).vai('frasco.pos', aberta([LX1, CYM, ZC + 0.0065]), 2.6, reto).vai('aperta', 0, 0.2);
     r.vai('frasco.pos', aberta([LX1, CYM + 0.05, ZC + 0.08]), 0.4).vai('frasco.pos', ESPERA_FRASCO, 0.9).mostra('frasco', false);
-    // pincel: em cada fileira, do meio para a esquerda e do meio para a direita. Entre uma passada e
-    // outra ele sobe 6 cm da face e só então gira (o cabo varre o ar na frente da gaveta).
+    // pincel: em cada fileira, uma pincelada longa do meio até a ponta esquerda e, sem levantar, outra
+    // de volta, passando pelo meio, até a ponta direita (como no quadro de quebra-cabeça); entre as
+    // fileiras ele levanta 3 cm. Cada metade tem a sua trilha de cobertura (aN à esquerda, bN à
+    // direita). O lado da ferramenta fica fixo em +X: o cabo só vira para trás do movimento.
     r.legenda('Com o pincel, espalhe do meio para as pontas, sem deixar falhas.');
     const naFaceAberta = (x, y, sobe) => aberta([x, y, ZC + sobe]);
     const X_FIM_E = CX0 + 0.012, X_FIM_D = CX1 - 0.012;
-    const passada = (y, d, chave, primeira) => {
-      const fim = d < 0 ? X_FIM_E : X_FIM_D;
-      if (primeira) r.mostra('pincel').vai('pincel.pos', naFaceAberta(CXM, y, 0.06), 0.9);
-      else r.vai('pincel.pos', naFaceAberta(CXM, y, 0.06), 0.5);
-      r.tomada(d < 0 ? 'contra' : 'contraD', 0.9);
-      r.vai('pincel.rot', d < 0 ? PARA_E : PARA_D, 0.45).vai('pincel.pos', naFaceAberta(CXM, y, ENCOSTA), 0.3);
-      r.anima(chave, 1, 1.5, reto).vai('pincel.pos', naFaceAberta(fim, y, ENCOSTA), 1.5, reto);
-      r.vai('pincel.pos', naFaceAberta(fim, y, 0.06), 0.3);
-    };
-    passada(FAIXAS_Y[0], -1, 'a0', true); passada(FAIXAS_Y[0], 1, 'b0');
-    passada(FAIXAS_Y[1], -1, 'a1'); passada(FAIXAS_Y[1], 1, 'b1');
+    const base = { obj: trincha, normal: [0, 0, 1], extra: [0, 0.55, 0], lado: [1, 0, 0], velocidade: 0.6, inclinaIda: 0.5, lateral: 0.001 };
+    r.mostra('pincel');
+    FAIXAS_Y.forEach((y, n) => {
+      r.tomada('contra', 0.9);
+      pincelar(r, { ...base, de: naFaceAberta(CXM, y, 0), para: naFaceAberta(X_FIM_E, y, 0), trajeto: [0, 1], cobertura: 'a' + n, semente: 1 + n,
+        entrada: n === 0 ? { altura: 0.05, dur: 1.1 } : { altura: 0.03, dur: 0.45 } });
+      pincelar(r, { ...base, de: naFaceAberta(CXM, y, 0), para: naFaceAberta(X_FIM_D, y, 0), trajeto: [-1, 1], cobertura: 'b' + n, semente: 11 + n,
+        saida: { altura: 0.03, dur: 0.2 } });
+    });
     r.vai('pincel.pos', ESPERA_PINCEL, 0.9).mostra('pincel', false);
     // cavilhas: chegam de cima, param na frente do furo e entram até a metade (15 mm)
     r.tomada('furos', 1.2).legenda('Encaixe as cavilhas nos furos da contrafrente.');
@@ -234,7 +231,6 @@ export default {
     r.legenda('Pega rápida, menos tempo de prensagem e resistente à umidade.').destaca().espera(4.4);
 
     // ---- a cada quadro
-    const dW = new THREE.Vector3(), qi = new THREE.Quaternion();
     r.liga((v, t) => {
       destaque.material.opacity = 0.42 * v('destaque') * (0.8 + 0.2 * Math.sin(t * 3.2));
       destaque.visible = v('destaque') > 0.01;
@@ -257,13 +253,7 @@ export default {
       faixas[1].userData.mostrar(sM * (1 - a1), sM + (1 - sM) * b1);
       // quando a frente chega a menos de TOPO_CAMADA da face, a camada é achatada até a folga
       camadas.scale.z = Math.max(0.05, Math.min(1, g / TOPO_CAMADA));
-      // cerdas: dobram para trás do movimento e abrem com a pressão durante a passada; molham de cola
-      const passadas = [[a0, -1], [b0, 1], [a1, -1], [b1, 1]], ativa = passadas.find(([k]) => k > 0 && k < 1);
-      // a dobra é um deslocamento das pontas para trás do movimento, paralelo à face (eixo X do mundo):
-      // levado para o espaço do pincel, entram as três componentes (a de Y também), senão o
-      // deslocamento sai inclinado e as pontas entram na madeira; +0,0011 em Y = cerdas comprimidas
-      if (ativa) { dW.set(-ativa[1] * 0.004, 0, 0); qi.copy(trincha.quaternion).invert(); dW.applyQuaternion(qi); trincha.userData.dobrar(dW.x, dW.z, dW.y + 0.0011); trincha.userData.abrir(0.16); }
-      else { trincha.userData.dobrar(0, 0, 0); trincha.userData.abrir(0); }
+      // cerdas: a dobra e a abertura vêm de pinceladas.js; aqui só molham de cola
       trincha.userData.molhar(Math.min(1, (a0 + b0 + a1 + b1) * 3), '#f3f1ea');
       espremida.userData.mostrar(0, v('espreme'));
       // sargento: a sapata móvel vai até a abertura `aperto`; a manopla gira 3 voltas por centímetro

@@ -58,17 +58,51 @@ const VOLTA_AO_ROTEIRO = 4000, VOO_DE_VOLTA = 1.4;
 // RAMPA_DO_RITMO segundos do roteiro, sempre dentro do trecho mais rápido (subida no começo dele,
 // descida no fim dele): o trecho mais lento, que é o que tem a legenda mais longa, fica inteiro no
 // ritmo dele, e a ferramenta não muda de velocidade de uma vez.
+//
+// Depois disso, os trechos da etapa Aplicação são multiplicados por um mesmo fator, calculado por
+// bisseção para que a demonstração inteira fique CORTE_NA_APLICACAO segundos mais curta (o tempo
+// real é a soma de passo/ritmo ao longo do roteiro). O ritmo na Aplicação fica limitado a
+// RITMO_MAXIMO_APLICACAO.
+//
+// Trechos naturais (r.naturais, lista de [início, fim], escrita por pinceladas.js): ritmo 1, com
+// transição de RAMPA_NATURAL segundos antes e depois, para movimentos que precisam da velocidade real
+// (o vai e vem do pincel acelerado ficaria frenético).
 const LEITURA_MINIMA = 1.0, LEITURA_POR_CARACTERE = 1 / 15, RITMO_MAXIMO = 2, RAMPA_DO_RITMO = 0.4;
+const CORTE_NA_APLICACAO = 5, RITMO_MAXIMO_APLICACAO = 3, RAMPA_NATURAL = 0.2;
 function calcularRitmo(r) {
   const L = r.legendas;
-  return L.map((l, i) => {
+  const inicio = r.etapas.find((e) => e.id === 'aplicacao')?.t ?? Infinity;
+  const fimAplicacao = r.etapas.find((e) => e.id === 'resultado')?.t ?? r.dur;
+  const trechos = L.map((l, i) => {
     const fim = i + 1 < L.length ? L[i + 1].t : r.dur;
     const leitura = LEITURA_MINIMA + l.texto.length * LEITURA_POR_CARACTERE;
-    return { t0: l.t, ritmo: limita((fim - l.t) / leitura, 1, RITMO_MAXIMO) };
+    return { t0: l.t, dur: fim - l.t, base: limita((fim - l.t) / leitura, 1, RITMO_MAXIMO), aplicacao: l.t >= inicio - 0.01 && l.t < fimAplicacao };
   });
+  const ritmoCom = (tr, f) => (tr.aplicacao ? Math.min(tr.base * f, RITMO_MAXIMO_APLICACAO) : tr.base);
+  const naturais = r.naturais || [];
+  const comFator = (f) => ({ r, naturais, ritmo: trechos.map((tr) => ({ t0: tr.t0, ritmo: ritmoCom(tr, f) })) });
+  const real = (f) => segundosReais(comFator(f), 0, r.dur);
+  // bisseção: real(f) diminui com f; procura o f em que o corte chega a CORTE_NA_APLICACAO
+  const alvo = real(1) - CORTE_NA_APLICACAO;
+  let baixo = 1, alto = RITMO_MAXIMO_APLICACAO;
+  for (let k = 0; k < 30; k++) {
+    const meio = (baixo + alto) / 2;
+    if (real(meio) > alvo) baixo = meio; else alto = meio;
+  }
+  return comFator(alto);
 }
-// ritmo no instante t do roteiro (1 antes da primeira legenda)
+// ritmo no instante t: o das legendas, puxado para 1 perto e dentro dos trechos naturais
 function ritmoEm(eu, t) {
+  const base = ritmoDasLegendas(eu, t);
+  let k = 1;                                       // 0 dentro de um trecho natural, 1 longe deles
+  for (const [a, b] of eu.naturais || []) {
+    if (t < a - RAMPA_NATURAL || t > b + RAMPA_NATURAL) continue;
+    k = Math.min(k, t < a ? (a - t) / RAMPA_NATURAL : t > b ? (t - b) / RAMPA_NATURAL : 0);
+  }
+  return 1 + (base - 1) * suave(limita(k));
+}
+// ritmo das legendas no instante t do roteiro (1 antes da primeira legenda)
+function ritmoDasLegendas(eu, t) {
   const lista = eu.ritmo || [];
   let i = -1;
   while (i + 1 < lista.length && lista[i + 1].t0 <= t) i++;
@@ -256,7 +290,8 @@ function montar(eu, grupo) {
   eu.rotulos = [];
   raiz.traverse((o) => { if (o.userData.virarRotulo) eu.rotulos.push(o); });
   eu.r = ctx.r.fecha();
-  eu.ritmo = calcularRitmo(eu.r);
+  const { ritmo, naturais } = calcularRitmo(eu.r);
+  eu.ritmo = ritmo; eu.naturais = naturais;
 }
 
 export function fecharDemo(trocando = false) {
@@ -410,4 +445,4 @@ export function irParaEtapa(id) {
 }
 
 // para testes e para abrir direto num instante: window.__demo.ir(12.5)
-if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })), tocar: () => { if (atual) atual.tocando = true; }, camera: () => [tres?.camera.position.toArray(), tres?.controles.target.toArray()], cena: () => tres?.scene, legendas: () => atual?.r?.legendas.map(({ t, texto }) => ({ t, texto })), ritmo: (t) => (atual ? ritmoEm(atual, t) : 1), duracaoReal: () => (atual?.r ? segundosReais(atual, 0, atual.r.dur) : 0) };
+if (typeof window !== 'undefined') window.__demo = { ir: (t) => { if (atual) { atual.tocando = false; ir(t, true); } }, dur: () => atual?.r?.dur, pronto: () => !!atual?.pronto, abrir: abrirDemo, lista: () => Object.keys(DEMOS), t: () => atual?.t, def: () => atual?.def, tomadas: () => atual?.r?.tomadas.map(({ t, nome, dur }) => ({ t, nome, dur })), tocar: () => { if (atual) atual.tocando = true; }, camera: () => [tres?.camera.position.toArray(), tres?.controles.target.toArray()], cena: () => tres?.scene, legendas: () => atual?.r?.legendas.map(({ t, texto }) => ({ t, texto })), etapas: () => atual?.r?.etapas.map(({ id, t }) => ({ id, t })), ritmo: (t) => (atual ? ritmoEm(atual, t) : 1), duracaoReal: () => (atual?.r ? segundosReais(atual, 0, atual.r.dur) : 0) };
