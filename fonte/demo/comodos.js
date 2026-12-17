@@ -11,7 +11,9 @@
 //   esconder  peças da casa que tampam o cômodo por dentro (a caixa maciça das paredes, a janela fechada)
 //   ladoVisivel  só o que fica deste lado aparece pela janela (o resto da casa some, para o tablet não pesar)
 //   fundoPorta   placa escura atrás da porta fechada: pelas frestas aparece um corredor apagado, e não o céu
-//   pontos    pontos de aplicação com demonstração: viram as gotas dentro do cômodo
+//   pontos    pontos de aplicação com demonstração: viram as gotas dentro do cômodo.
+//             `lado: 'esquerda' | 'acima' | 'abaixo'` muda o lado do nome da gota (padrão: à direita),
+//             para gotas vizinhas não se cobrirem (as três da porta da sala)
 //   orbita    distância máxima da câmera até o centro do giro lá dentro (padrão 2,4 m; a sala é maior)
 export const COMODOS3D = {
   banheiro: {
@@ -54,6 +56,11 @@ export const COMODOS3D = {
     pontos: [
       { demo: 'sala-quadro', nome: 'Quadro de quebra-cabeça', pos: [4.60, 0.56, 1.80] },
       { demo: 'sala-rodape', nome: 'Rodapé', pos: [1.80, 0.10, -0.27] },
+      { demo: 'sala-ripado', nome: 'Painel ripado', pos: [4.78, 1.95, 1.70] },
+      { demo: 'sala-guarnicao', nome: 'Guarnição da porta', pos: [2.22, 2.17, -0.27], lado: 'abaixo' },
+      { demo: 'sala-rodape-cordao', nome: 'Rodapé', pos: [3.72, 0.15, -0.27] },
+      { demo: 'sala-batente-acabamentos', nome: 'Batente da porta', pos: [2.66, 2.24, -0.27], lado: 'acima' },
+      { demo: 'sala-batente-portas', nome: 'Batente da porta', pos: [3.11, 2.23, -0.28] },
     ],
   },
 };

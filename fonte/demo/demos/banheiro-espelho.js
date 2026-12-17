@@ -18,6 +18,7 @@ import {
   pano,
   seguirCaminho,
   rolinhoFita,
+  RAIO_ROLO_FITA,
   pontaPuxada,
   materialFita,
   orientar,
@@ -234,7 +235,7 @@ export default {
     // vidro. Como um Caminho tem uma normal só, cada reta vira um pedaço com a sua normal,
     // perpendicular ao pedaço e para fora (para +y/+z).
     const matFita = materialFita();
-    const R_ROLO = 0.033;
+    const R_ROLO = RAIO_ROLO_FITA;
     // Altura da borda de um círculo de raio `raio` (centro em CX, CY) na posição x do mundo.
     const borda = (raio, x) => CY + Math.sqrt(raio * raio - (x - CX) ** 2);
     const tiras = TIRAS.map((x) => {

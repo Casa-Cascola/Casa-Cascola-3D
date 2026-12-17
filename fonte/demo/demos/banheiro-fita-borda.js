@@ -16,7 +16,7 @@
 // medidas da porta fechada e posto dentro do pivô dela; as ferramentas andam nas medidas abertas.
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilFita, perfilRedondo } from '../cordao.js';
-import { embalagem, pincelCascola, fundoNaDirecao, rolete, lixa, pano, estilete, girar, orientar } from '../pecas.js';
+import { bisnagaExtraforte, pincelCascola, fundoNaDirecao, rolete, RAIO_ROLETE, lixa, LIXA, pano, estilete, girar, orientar } from '../pecas.js';
 import { pincelar, vaiEVem, tomadaDoContato } from '../pinceladas.js';
 import { reto, mistura, limita } from '../motor.js';
 
@@ -170,12 +170,12 @@ export default {
     const sM = (yM - yS) / (yE - yS);
 
     // ---- produto e ferramentas
-    const bis = new THREE.Group(), tubo = embalagem('contato-extraforte', 0.105, { achatar: true });
+    const bis = new THREE.Group(), tubo = bisnagaExtraforte();
     tubo.rotation.z = Math.PI; tubo.position.y = 0.105; bis.add(tubo);   // bico na origem, corpo para +Y
     // pincel do Blender (pincel.blend) em meia escala: cerdas de 1,7 cm, na largura da borda de 18 mm
-    const trincha = pincelCascola(0.5), rolo = rolete(0.014, 0.012), taco = lixa(0.016, 0.05), trapo = pano('#f2efe4', 0.02);
-    bis.name = 'Bisnaga'; trincha.name = 'Pincel'; rolo.name = 'Rolete'; taco.name = 'Lixa'; trapo.name = 'Pano';
-    raiz.add(bis, trincha, rolo, taco, trapo);
+    const trincha = pincelCascola(0.5), rolo = rolete(), folhaLixa = lixa(), trapo = pano('#f2efe4', 0.02);
+    bis.name = 'Bisnaga'; trincha.name = 'Pincel'; rolo.name = 'Rolete'; folhaLixa.name = 'Lixa'; trapo.name = 'Pano';
+    raiz.add(bis, trincha, rolo, folhaLixa, trapo);
     // a bisnaga espera deitada na ponta direita da bancada (à direita da cuba, longe da torneira)
     const BANCADA = 4.00, NA_BANCADA = { pos: [3.46, BANCADA + 0.011, -3.62], rot: girar([0.5, 0, 0.87], [0, 1, 0]) };
     const BIS_APLICA = girar([0.15, 0.45, 1], [1, 0, 0]);          // bico na superfície, corpo para a frente e para cima
@@ -348,20 +348,21 @@ export default {
       trincha.userData.molhar(Math.min(1, (a + b + va + vb) * 3), '#cfa95e');
       filmeMdfMat.estado(v('ponto')); filmeFitaMat.estado(v('ponto'));
       cola.estado(v('ponto'));
-      // lixa e pano no verso da fita (ao lado da borda, virado para +Z): vão e voltam três vezes
+      // lixa e pano no verso da fita (ao lado da borda, virado para +Z): vão e voltam três vezes ao
+      // longo da fita, sem passar das pontas dela (a lixa dobrada tem 7 cm de comprimento)
       const f = v('ferramenta');
-      taco.visible = f === 1; trapo.visible = f === 2;
+      folhaLixa.visible = f === 1; trapo.visible = f === 2;
       if (f === 1 || f === 2) {
         const k = f === 1 ? v('lixa') : v('limpa'), vaivem = 0.5 - 0.5 * Math.cos(k * Math.PI * 6);
-        const obj = f === 1 ? taco : trapo;
-        obj.position.set(FXM, mistura(yS + 0.03, yE - 0.03, vaivem), FZ + 0.0004);
-        orientar(obj, eixo.set(0, 0, 1), lado.set(0, Math.sin(k * Math.PI * 6) >= 0 ? 1 : -1, 0));
+        const obj = f === 1 ? folhaLixa : trapo, meio = f === 1 ? LIXA.comprimento / 2 + 0.002 : 0.03;
+        obj.position.set(FXM, mistura(yS + meio, yE - meio, vaivem), FZ + 0.0004);
+        orientar(obj, eixo.set(0, 0, 1), lado.set(0, 1, 0));
       }
       // rolete na fita colada: do meio (0) até a ponta de cima (1) e até a de baixo (-1); -2 = guardado
       const rr = v('rola');
       if (rr > -1.5) {
         const y = rr >= 0 ? mistura(yM, yE - 0.006, rr) : mistura(yM, yS + 0.006, -rr);
-        rolo.position.set(...naFitaColada(y)); rolo.userData.rolo.rotation.x = y * 80;
+        rolo.position.set(...naFitaColada(y)); rolo.userData.rolo.rotation.x = -y / RAIO_ROLETE;   // rola sem escorregar
       }
     });
   },

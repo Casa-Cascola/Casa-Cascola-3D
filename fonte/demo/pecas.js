@@ -4,7 +4,6 @@
 // Convenção das ferramentas: a ponta que trabalha fica na origem e o cabo vai para +Y.
 import * as THREE from 'three';
 import { mistura, degrau } from './motor.js';
-import { relevo } from './materia.js';
 
 const mat = (cor, rug = 0.5, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: rug, metalness: metal, ...extra });
 const ACO = () => mat('#b9bcc0', 0.32, 0.9);
@@ -114,7 +113,58 @@ export function carregarFerramentas(carregar) {
     console.warn('O sargento do Blender não carregou; as demonstrações usam o sargento feito em código.', e);
     return null;
   });
-  return Promise.all([carregandoPistola, carregandoPincel, carregandoEstilete, carregandoSargento]);
+  carregandoEspatula ||= carregar(ARQUIVO_ESPATULA).then((m) => (espatulaBlender = m), (e) => {
+    console.warn('A espátula de acabamento do Blender não carregou.', e);
+    return null;
+  });
+  carregandoNivel ||= carregar(ARQUIVO_NIVEL).then((m) => (nivelBlender = m), (e) => {
+    console.warn('O nível do Blender não carregou.', e);
+    return null;
+  });
+  return Promise.all([carregandoPistola, carregandoPincel, carregandoEstilete, carregandoSargento, carregandoEspatula, carregandoNivel, carregarMaos(carregar)]);
+}
+
+// ---------------------------------------------------------------- espátula de acabamento do Blender
+// Espátula de acabamento de selante, do tipo alisador de juntas (espatula_acabamento.blend ->
+// modelos/ferramentas/espatula_acabamento.glb): placa de borracha termoplástica azul de 50 x 50 mm
+// segurada pela diagonal, 3 mm de espessura com a borda chanfrada até 1 mm, um perfil em cada canto
+// (raio de 6 mm, raio de 10 mm, chanfro de 45° e recorte côncavo) e os raios gravados em relevo.
+// O canto de trabalho é o de raio 6 mm: o ponto mais baixo do arco dele fica na origem, a placa sobe
+// para +Y, a largura (62 mm) fica ao longo de X e a espessura ao longo de Z.
+const ARQUIVO_ESPATULA = 'modelos/ferramentas/espatula_acabamento.glb';
+let espatulaBlender = null, carregandoEspatula = null;
+export const RAIO_PONTA_ESPATULA = 0.006;
+
+// Cópia da espátula. Sem o arquivo, um grupo vazio (a demonstração continua, sem a ferramenta).
+export function espatulaAcabamento() {
+  const g = new THREE.Group();
+  if (espatulaBlender) g.add(espatulaBlender.clone(true));
+  return sombras(g);
+}
+
+// ---------------------------------------------------------------- nível de bolha do Blender
+// Nível de alumínio de 40 cm (nivel.blend -> modelos/ferramentas/nivel.glb): perfil de 49 x 20 mm e
+// três visores, o horizontal no meio, o vertical a 14 cm do meio e o de 45° a 14 cm do outro lado.
+// Meio da face de medida (a de baixo) na origem, comprimento ao longo de X, altura para +Y, espessura
+// ao longo de Z. A bolha de 45° fica parada.
+//   userData.bolhas(h, v): desloca a bolha do visor horizontal (em X) e a do vertical (em Y), em
+//   metros a partir do meio do visor (0 = no meio, entre as marcas). Fica dentro do tubo.
+const ARQUIVO_NIVEL = 'modelos/ferramentas/nivel.glb';
+let nivelBlender = null, carregandoNivel = null;
+export const NIVEL = { comprimento: 0.40, altura: 0.049, espessura: 0.020 };
+
+export function nivel() {
+  const g = new THREE.Group();
+  if (!nivelBlender) { g.userData.bolhas = () => {}; return g; }
+  const modelo = nivelBlender.clone(true);
+  g.add(modelo);
+  const bh = modelo.getObjectByName('Nivel_Bolha_H'), bv = modelo.getObjectByName('Nivel_Bolha_V');
+  const xh = bh ? bh.position.x : 0, yv = bv ? bv.position.y : 0;
+  g.userData.bolhas = (h, v) => {
+    if (bh) bh.position.x = xh + Math.max(-0.02, Math.min(0.02, h));
+    if (bv) bv.position.y = yv + Math.max(-0.008, Math.min(0.008, v));
+  };
+  return sombras(g);
 }
 
 // ---------------------------------------------------------------- estilete do Blender
@@ -465,50 +515,68 @@ export function pistolaSimples(id, { corBico = '#f1f0ea' } = {}) {
   return sombras(g);
 }
 
-// ---------------------------------------------------------------- ferramentas de mão
-// Espátula: lâmina com o fio na origem, cabo para +Y. Lâmina de aço (com bisel no fio e cantos
-// arredondados) ou de plástico (corLamina), virola com rebites e cabo arredondado.
-export function espatula(largura = 0.04, { corCabo = '#0e2b58', corLamina = null, comprimento = 0.07 } = {}) {
-  const g = new THREE.Group();
-  const plastico = !!corLamina, esp = plastico ? 0.0022 : 0.0007, raio = Math.min(largura * 0.12, 0.004);
-  const topo = Math.min(largura, 0.026) / 2;
-  const la = new THREE.Shape();
-  la.moveTo(-largura / 2 + raio, 0); la.lineTo(largura / 2 - raio, 0); la.quadraticCurveTo(largura / 2, 0, largura / 2, raio);
-  la.bezierCurveTo(largura / 2, comprimento * 0.55, topo * 1.1, comprimento * 0.75, topo, comprimento);
-  la.lineTo(-topo, comprimento);
-  la.bezierCurveTo(-topo * 1.1, comprimento * 0.75, -largura / 2, comprimento * 0.55, -largura / 2, raio);
-  la.quadraticCurveTo(-largura / 2, 0, -largura / 2 + raio, 0);
-  const lg = new THREE.ExtrudeGeometry(la, { depth: esp, bevelEnabled: true, bevelThickness: esp * 0.3, bevelSize: esp * 0.4, bevelSegments: 1, curveSegments: 8 });
-  lg.translate(0, 0, -esp / 2);
-  const pl = lg.attributes.position;
-  for (let i = 0; i < pl.count; i++) { const y = pl.getY(i); if (y < 0.006) pl.setZ(i, pl.getZ(i) * (0.25 + 0.75 * y / 0.006)); }   // bisel: afina no fio
-  lg.computeVertexNormals();
-  const lamina = new THREE.Mesh(lg, plastico ? mat(corLamina, 0.45, 0, { side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ color: '#c3c7cc', roughness: 0.26, metalness: 0.95 }));
-  // virola (só nas de aço) e cabo arredondado, um pouco achatado
-  if (!plastico) {
-    const vir = new THREE.Mesh(new THREE.CylinderGeometry(topo * 0.95, topo * 0.95, 0.012, 20), ACO());
-    vir.scale.z = 0.38; vir.position.y = comprimento + 0.005;
-    const rebite = new THREE.SphereGeometry(0.0013, 8, 6);
-    for (const sx of [-0.45, 0.45]) for (const sz of [-1, 1]) { const rb = new THREE.Mesh(rebite, ACO()); rb.position.set(sx * topo, comprimento + 0.005, sz * topo * 0.36); rb.scale.z = 0.5; g.add(rb); }
-    g.add(vir);
+// ---------------------------------------------------------------- ferramentas de mão do Blender
+// Pano, rolo de fita crepe, rolete, folha de lixa e a bisnaga da Extraforte, modelados no Blender a
+// partir de produtos de loja (pano_microfibra.blend, fita_crepe.blend, rolete.blend,
+// folha_lixa.blend e bisnaga_extraforte.blend -> modelos/ferramentas/*.glb). Sem o arquivo, a
+// função devolve um grupo vazio e a demonstração continua sem a ferramenta (a bisnaga volta para a
+// embalagem feita em código).
+const ARQUIVO_PANO = 'modelos/ferramentas/pano_microfibra.glb';
+const ARQUIVO_FITA = 'modelos/ferramentas/fita_crepe.glb';
+const ARQUIVO_ROLETE = 'modelos/ferramentas/rolete.glb';
+const ARQUIVO_LIXA = 'modelos/ferramentas/folha_lixa.glb';
+const ARQUIVO_BISNAGA = 'modelos/ferramentas/bisnaga_extraforte.glb';
+const maos = {};                                  // arquivo -> cena carregada
+let carregandoMaos = null;
+function carregarMaos(carregar) {
+  carregandoMaos ||= Promise.all([ARQUIVO_PANO, ARQUIVO_FITA, ARQUIVO_ROLETE, ARQUIVO_LIXA, ARQUIVO_BISNAGA].map((arq) =>
+    carregar(arq).then((m) => (maos[arq] = m), (e) => { console.warn('Não carregou ' + arq + '.', e); return null; })));
+  return carregandoMaos;
+}
+// cópia do modelo do arquivo, ou null se ele não carregou
+const copia = (arq) => (maos[arq] ? maos[arq].clone(true) : null);
+
+// Pano de microfibra de 30 x 30 cm (88% poliéster, 12% poliamida) dobrado em 16: um bloco de
+// 7,5 x 7,5 cm e 14 mm de altura, com as dobras do lado +X e as bordas soltas do lado -X.
+// `tamanho` 0,03 é o pano de 30 cm; a escala acompanha (0,02 = pano de 20 cm, 0,04 = de 40 cm).
+// `cor` pinta o pano; a bainha (as bordas cortadas) fica um pouco mais escura.
+//   quina = false: a face de baixo encosta na superfície, com o centro dela na origem; sobe em +Y.
+//   quina = true:  o pano fica de pé sobre a dobra, para limpar um canto: o meio da dobra fica na
+//                  origem, o pano sobe em +Y, a dobra corre ao longo de Z e a espessura fica em X.
+export const PANO = { meio: 0.0375 };            // meia largura do pano dobrado de 30 cm (tamanho 0,03)
+export function pano(cor = '#f3f0e6', tamanho = 0.03, { quina = false } = {}) {
+  const g = new THREE.Group(), m = copia(ARQUIVO_PANO);
+  if (!m) return g;
+  const tinta = new THREE.Color(cor);
+  m.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    o.material.color.copy(tinta);
+    if (o.material.name === 'Pano_Bainha') o.material.color.multiplyScalar(0.86);
+  });
+  if (quina) {
+    // -90° em volta de Z: a dobra (+X) vai para baixo e a altura (Y) vira a espessura (X)
+    m.rotation.z = -Math.PI / 2;
+    m.updateMatrixWorld(true);
+    const c = new THREE.Box3().setFromObject(m);
+    m.position.set(-(c.min.x + c.max.x) / 2, -c.min.y, 0);
   }
-  const perfil = [[0, 0], [topo * 0.92, 0], [topo * 1.05, 0.015], [topo * 0.95, 0.04], [topo * 1.15, 0.075], [topo * 1.1, 0.095], [topo * 0.7, 0.108], [0, 0.11]].map(([r, y]) => new THREE.Vector2(r, y));
-  const cg = new THREE.LatheGeometry(perfil, 24); cg.scale(1, 1, plastico ? 0.5 : 0.62);
-  const cabo = new THREE.Mesh(cg, new THREE.MeshPhysicalMaterial({ color: corCabo, roughness: 0.45, clearcoat: 0.3 }));
-  cabo.position.y = comprimento + (plastico ? 0 : 0.01);
-  g.add(lamina, cabo);
+  m.scale.setScalar(tamanho / 0.03);
+  if (quina) m.position.multiplyScalar(tamanho / 0.03);
+  g.add(m);
   return sombras(g);
 }
-// pano amassado, com a base na origem
-export function pano(cor = '#f3f0e6', tamanho = 0.05) {
-  const geo = new THREE.IcosahedronGeometry(tamanho, 3), p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.16 * Math.sin(x * 190 + y * 70) * Math.cos(z * 160 + x * 40) + 0.08 * Math.sin(y * 300 + z * 90);
-    p.setXYZ(i, x * k, Math.max(-tamanho * 0.4, y * 0.42 * k) + tamanho * 0.4, z * 0.8 * k);
-  }
-  geo.computeVertexNormals();
-  return sombras(new THREE.Mesh(geo, mat(cor, 0.95)));
+
+// Bisnaga de 30 g da Cola de Contato Extraforte (bisnaga_extraforte.blend): 10,5 cm do fundo
+// prensado (na origem) até a ponta da tampa (+Y), com a foto do produto como rótulo, de frente
+// para +Z. Sem o arquivo, a embalagem feita em código com o mesmo rótulo.
+export function bisnagaExtraforte() {
+  const m = copia(ARQUIVO_BISNAGA);
+  if (!m) return embalagem('contato-extraforte', 0.105, { achatar: true });
+  const g = new THREE.Group(); g.add(m);
+  return sombras(g);
 }
+
 // ---------------------------------------------------------------- ferramenta que segue um caminho
 // Trilhas usadas: `nome.s` (0 a 1 no caminho), `nome.recuo` (metros afastada, ao longo do próprio eixo)
 // e `nome.livre` (1 = parada na posição de repouso, 0 = trabalhando no caminho).
@@ -585,22 +653,44 @@ export function seguirCaminho(r, nome, obj, caminho, { inclina = 0.75, tomba = 0
   ligarFerramenta(r, nome, obj, pose, repouso, saida);
 }
 
-// Espátula num canto (filete entre duas superfícies): o fio da lâmina fica atravessado no canto,
-// a 45°, encostando nas duas superfícies, e a ferramenta se deita para trás no sentido em que anda.
-// Assim a lâmina não entra no piso nem na parede (e é desse jeito que se alisa um filete).
-//   largura: largura da lâmina (o fio encosta a largura/√2 de cada lado do canto)
-//   inclina: quanto a ferramenta se deita para trás (radianos; ou uma função de s)
-export function seguirCanto(r, nome, obj, caminho, { largura = 0.02, inclina = 0.7, repouso, saida = null }) {
-  const bis = new THREE.Vector3(), fio = new THREE.Vector3(), eixo = new THREE.Vector3(), lado = new THREE.Vector3(), q = {};
+// Espátula de acabamento (espatulaAcabamento) num canto de 90° entre duas superfícies que acompanha
+// um caminho (reto ou curvo): o canto de raio 6 mm da placa entra no canto da junta e as duas arestas
+// desse canto ficam deitadas, uma em cada superfície (normais n e b do caminho), como se usa o
+// alisador de verdade. A placa se inclina para trás do movimento (-t) pelo ângulo `inclina`, girando
+// em volta da aresta que fica na superfície b. As arestas ficam a 0,3 mm das superfícies.
+// No modelo, as arestas do canto de trabalho são (+X, +Y)/√2 e (-X, +Y)/√2; eixo = +Y, lado = +Z.
+//   inclina: radianos (ou uma função de s)
+export function seguirCantoEspatula(r, nome, obj, caminho, { inclina = 0.5, repouso, saida = null }) {
+  const q = {}, A = new THREE.Vector3(), B = new THREE.Vector3(), eixo = new THREE.Vector3(), x = new THREE.Vector3(), lado = new THREE.Vector3();
+  // afastamentos (ao longo de n e de b) de cada inclinação: só dependem do ângulo, e não do ponto do
+  // caminho. Calculados uma vez por ângulo (arredondado a 0,01 rad), num canto de referência.
+  const afast = new Map(), qr = new THREE.Quaternion();
+  // (canto de referência com a mesma mão do caminho: b = t × n)
+  const N0 = new THREE.Vector3(0, 1, 0), B0 = new THREE.Vector3(1, 0, 0), T0 = new THREE.Vector3(0, 0, -1);
+  const base = (n, b, t, i, eixoS, ladoS) => {
+    A.copy(b).multiplyScalar(Math.cos(i)).addScaledVector(t, -Math.sin(i)).normalize();   // aresta na superfície n
+    B.copy(n);                                                                         // aresta na superfície b
+    eixoS.copy(A).add(B).normalize();
+    x.copy(A).sub(B).normalize();
+    ladoS.crossVectors(x, eixoS).normalize();
+  };
+  const afastamento = (i) => {
+    const k = Math.round(i * 100);
+    if (!afast.has(k)) {
+      const e = new THREE.Vector3(), l = new THREE.Vector3();
+      base(N0, B0, T0, k / 100, e, l);
+      quaternioDaBase(e, l, qr);
+      afast.set(k, [fundoNaDirecao(obj, qr, [0, 1, 0]) + 0.0003, fundoNaDirecao(obj, qr, [1, 0, 0]) + 0.0003]);
+    }
+    return afast.get(k);
+  };
   const pose = (s, pos, quat) => {
     caminho.em(s, q);
-    bis.copy(q.n).add(q.b).normalize();                    // para fora do canto
-    fio.copy(q.b).sub(q.n).normalize();                    // o fio, de uma superfície à outra
     const i = typeof inclina === 'function' ? inclina(s) : inclina;
-    eixo.copy(bis).multiplyScalar(Math.cos(i)).addScaledVector(q.t, -Math.sin(i)).normalize();
-    lado.crossVectors(fio, eixo).normalize();
+    base(q.n, q.b, q.t, i, eixo, lado);
     quaternioDaBase(eixo, lado, quat);
-    pos.copy(q.p).addScaledVector(bis, largura / 2 + 0.0008);
+    const [dn, db] = afastamento(i);
+    pos.copy(q.p).addScaledVector(q.n, dn).addScaledVector(q.b, db);
   };
   ligarFerramenta(r, nome, obj, pose, repouso, saida);
 }
@@ -639,31 +729,21 @@ function crepe() {
 // material da fita esticada na parede (u ao longo da fita: o crepe repete a cada 5 cm)
 export const materialFita = () => new THREE.MeshStandardMaterial({ map: crepe(), roughness: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 
-// Rolo de fita crepe: o ponto em que a fita encosta na superfície fica na origem, o rolo fica
-// em +Y e o eixo dele é X (a largura da fita). Para orientar: orientar(rolo, normal, sentido).
+// Rolo de fita crepe 18 mm x 50 m (tubete de papelão de 3", 76 mm por dentro) já em uso, com uns
+// 40 m de fita: o ponto em que a fita encosta na superfície fica na origem, o rolo fica em +Y (apoiado
+// 0,5 mm acima da superfície, em cima da fita que ele vai deixando) e o eixo dele é X. Atrás do ponto
+// de contato (-Z) fica o pedaço já colado. `largura` estica o rolo em X (0,018 = a fita de 18 mm).
+// Para orientar: orientar(rolo, normal, sentido).
 //   userData.girar(a): gira o rolo (radianos), conforme ele anda
-export function rolinhoFita(largura = 0.025, raio = 0.033) {
-  const g = new THREE.Group();
-  const nucleo = 0.021;
-  // a fita enrolada: anel com a borda do papel (perfil retangular girado em volta do eixo)
-  const anel = new THREE.LatheGeometry([new THREE.Vector2(nucleo + 0.002, -largura / 2), new THREE.Vector2(raio, -largura / 2), new THREE.Vector2(raio, largura / 2), new THREE.Vector2(nucleo + 0.002, largura / 2)], 40);
-  const papel = new THREE.MeshStandardMaterial({ map: crepe(), color: '#f2e6bf', roughness: 0.9, side: THREE.DoubleSide });
-  const rolo = new THREE.Group();
-  const fita = new THREE.Mesh(anel, papel);
-  // tubete de papelão
-  const tubo = new THREE.Mesh(new THREE.CylinderGeometry(nucleo + 0.002, nucleo + 0.002, largura * 1.02, 32, 1, true), new THREE.MeshStandardMaterial({ color: '#a77d4f', roughness: 0.95, side: THREE.DoubleSide }));
-  rolo.add(fita, tubo);
-  rolo.rotation.z = Math.PI / 2;                     // eixo do torno (Y) vira o eixo X
-  const giro = new THREE.Group();
-  // o rolo apoia em cima da fita que ele vai deixando (0,5 mm acima da superfície): encostado na
-  // superfície, a parte de baixo dele atravessava o pedaço de fita que sai (plano a 0,4 mm)
-  giro.position.y = raio + 0.0005;
-  giro.add(rolo);
-  // o pedaço que sai do rolo e encosta na superfície
-  const ponta = new THREE.Mesh(new THREE.PlaneGeometry(largura, raio * 0.9), papel);
-  ponta.rotation.x = -Math.PI / 2; ponta.position.set(0, 0.0004, -raio * 0.45);
-  g.add(giro, ponta);
-  g.userData.girar = (a) => { giro.rotation.x = a; };
+export const RAIO_ROLO_FITA = 0.046;
+export function rolinhoFita(largura = 0.018) {
+  const g = new THREE.Group(), m = copia(ARQUIVO_FITA);
+  g.userData.girar = () => {};
+  if (!m) return g;
+  m.scale.x = largura / 0.018;
+  const rolo = m.getObjectByName('Fita_Rolo');
+  g.userData.girar = (a) => { rolo.rotation.x = a; };
+  g.add(m);
   return sombras(g);
 }
 
@@ -833,15 +913,17 @@ export function pincel(largura = 0.025, { corCabo = null } = {}) {
 
 // Espátula: lâmina com o fio na origem, cabo para +Y. Lâmina de aço (com bisel no fio e cantos
 
-// rolete de pressão: a linha de contato do rolo fica na origem, o eixo do rolo é X
-export function rolete(largura = 0.04, raio = 0.016) {
-  const g = new THREE.Group(), ferro = FERRO();
-  const rolo = new THREE.Mesh(new THREE.CylinderGeometry(raio, raio, largura, 28), mat('#3a3d42', 0.75)); rolo.rotation.z = Math.PI / 2; rolo.position.y = raio;
-  g.add(rolo, caixa(0.003, 0.05, 0.008, ferro, -largura / 2 - 0.003, raio + 0.02, 0.004), caixa(0.003, 0.05, 0.008, ferro, largura / 2 + 0.003, raio + 0.02, 0.004));
-  g.add(caixa(largura + 0.009, 0.004, 0.008, ferro, 0, raio + 0.045, 0.006));
-  const cabo = cilindro(0.011, 0.012, 0.11, mat('#0e2b58', 0.5), 0, raio + 0.1, 0.022, 16); cabo.rotation.x = 0.22;
-  g.add(cabo);
-  g.userData.rolo = rolo;
+// Rolete de pressão de borracha (rolo de 40 mm de largura e Ø38 mm, garfo de chapa de aço em U e
+// cabo de madeira torneado): a linha de contato do rolo fica na origem, o eixo do rolo é X e o cabo
+// sobe em +Y, inclinado 15° para +Z.
+//   userData.rolo: o rolo (gira em volta do próprio X: rolo.rotation.x = -andado / RAIO_ROLETE)
+export const RAIO_ROLETE = 0.019;
+export function rolete() {
+  const g = new THREE.Group(), m = copia(ARQUIVO_ROLETE);
+  g.userData.rolo = new THREE.Object3D();
+  if (!m) return g;
+  g.userData.rolo = m.getObjectByName('Rolete_Rolo');
+  g.add(m);
   return sombras(g);
 }
 // sargento (grampo F): a sapata fixa fica em x = 0 e a móvel em x = abertura; a barra passa por cima (y = garganta)
@@ -866,16 +948,12 @@ export function sargento(maximo = 0.14, garganta = 0.07) {
   return sombras(g);
 }
 
-// Lixa presa num taco de madeira: a face da lixa fica na origem (plano XZ, virada para -Y) e o taco
-// sobe em +Y. `largura` é a medida em X e `comprimento` a medida em Z da face.
-export function lixa(largura = 0.03, comprimento = 0.06) {
-  const g = new THREE.Group();
-  const taco = caixa(largura, 0.024, comprimento, mat('#c99a63', 0.62), 0, 0.0128, 0);
-  // papel da lixa: grão abrasivo (mapa de normais 'grao' repetido) sobre o fundo marrom
-  const grao = relevo('grao').clone();
-  grao.repeat.set(largura / 0.012, comprimento / 0.012);
-  grao.needsUpdate = true;
-  const papel = caixa(largura + 0.001, 0.0008, comprimento + 0.001, new THREE.MeshStandardMaterial({ color: '#7d4f32', roughness: 0.96, normalMap: grao, normalScale: new THREE.Vector2(1.4, 1.4) }), 0, 0.0004, 0);
-  g.add(taco, papel);
+// Pedaço de 13,5 x 7 cm de uma folha de lixa (225 x 275 mm, grão preto e costado cinza impresso),
+// dobrado em Z, em três partes, como se usa para lixar à mão: 4,5 x 7 cm. A face do grão fica na
+// origem (plano XZ, virada para -Y) e o costado fica em cima (+Y). Largura em X, comprimento em Z.
+export const LIXA = { largura: 0.045, comprimento: 0.07 };
+export function lixa() {
+  const g = new THREE.Group(), m = copia(ARQUIVO_LIXA);
+  if (m) g.add(m);
   return sombras(g);
 }

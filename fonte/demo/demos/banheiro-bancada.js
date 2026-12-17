@@ -11,7 +11,7 @@
 // -3,39). A parede do fundo é o plano z = -3,85. A torneira fica presa na bancada, em x = 3,05.
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilRedondo, perfilCantoAlto, deslocar, faixaDaJunta } from '../cordao.js';
-import { pistola, pano, espatula, seguirCaminho, seguirCanto } from '../pecas.js';
+import { pistola, pano, espatulaAcabamento, seguirCaminho, seguirCantoEspatula } from '../pecas.js';
 import { reto, limita } from '../motor.js';
 
 const TOPO_LAT = 3.98, TOPO = 4.08, PAREDE = -3.85;
@@ -43,7 +43,6 @@ export default {
 
   montar(ctx) {
     const { r, raiz } = ctx;
-    ctx.esconde('Banheiro_ToalhaRosto');
     // bancada e tudo o que está preso nela, num pivô no meio da face de baixo
     const BASE = [3.05, TOPO_LAT, -3.59];
     const bancada = ctx.pivo(JUNTO, BASE);
@@ -97,7 +96,7 @@ export default {
 
     // ---- ferramentas
     const arma = pistola('pl700'), trapo = pano('#f2efe4', 0.02);
-    const alisa = espatula(0.014, { corLamina: '#f1f1ee', corCabo: '#e6691d', comprimento: 0.05 });
+    const alisa = espatulaAcabamento();
     arma.name = 'Pistola'; trapo.name = 'Pano'; alisa.name = 'Alisa';
     raiz.add(arma, trapo, alisa);
     // Pistola nas bordas: pose que muda ao longo do caminho (fixo como função de s). Na lateral
@@ -131,11 +130,11 @@ export default {
     // a junta da direita começa ao lado da torneira (x = 3,10): com inclinação negativa o corpo da
     // pistola vai na frente do bico (para +x), longe da torneira
     seguirCaminho(r, 'junta1', arma3, caminhoJunta(1), { inclina: -0.35, tomba: 0.72, afasta: 0.004, cabo: 'baixo', ...vemVai });
-    const alisa2 = espatula(0.014, { corLamina: '#f1f1ee', corCabo: '#e6691d', comprimento: 0.05 }); alisa2.name = 'Alisa2'; raiz.add(alisa2);
-    seguirCanto(r, 'alisa0', alisa, caminhoJunta(0), { largura: 0.014, inclina: 0.7, ...vemVai });
+    const alisa2 = espatulaAcabamento(); alisa2.name = 'Alisa2'; raiz.add(alisa2);
+    seguirCantoEspatula(r, 'alisa0', alisa, caminhoJunta(0), { inclina: 0.5, ...vemVai });
     // a da direita começa ao lado da torneira: deitada para a frente (inclinação negativa), com o
     // cabo para +x, longe dela
-    seguirCanto(r, 'alisa1', alisa2, caminhoJunta(1), { largura: 0.014, inclina: -0.7, ...vemVai });
+    seguirCantoEspatula(r, 'alisa1', alisa2, caminhoJunta(1), { inclina: -0.5, ...vemVai });
     for (const n of ['pistola', 'pano', 'junta0', 'junta1', 'alisa0', 'alisa1']) r.inicio(n + '.vis', 0);
     for (const [k, v] of Object.entries({ destaque: 0, faixa: 0, 'faixa.frente': 0, cura: 0 })) r.inicio(k, v);
 

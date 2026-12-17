@@ -98,6 +98,33 @@ export const MATERIA = {
     cura: [['10 min', 'tempo máximo para ajustar'], ['24 h', 'resistência de 50 a 70 kgf/cm²'], ['24–72 h', 'cura total']],
     fonte: { nome: 'Ficha técnica Não Mais Pregos', url: caminhoFicha(FICHAS['nao-mais-pregos']) },
   },
+  // Selante acrílico Acabamentos (ficha técnica): "pasta branca, homogênea", à base d'água. Sai da
+  // pistola acetinado; forma película em 20 a 25 minutos (fica fosco) e cura branco fosco.
+  'acabamentos': {
+    estados: [
+      { cor: '#f7f6f2', rug: 0.34, verniz: 0.4 },    // pasta branca, acetinada
+      { cor: '#f3f2ee', rug: 0.55, verniz: 0.12 },   // formou película
+      { cor: '#efeeea', rug: 0.78, verniz: 0.02 },   // curado: branco fosco
+    ],
+    relevo: { tipo: 'liso', forca: 0.18 },
+    borda: 0.08,
+    comoCura: 'Selante acrílico à base d\'água: forma película em 20 a 25 minutos; depois de curado, fica flexível e aceita pintura.',
+    cura: [['20–25 min', 'forma a película'], ['2,5 mm a cada 24 h', 'cura em superfícies porosas'], ['24–72 h', 'cura total']],
+    fonte: { nome: 'Ficha técnica Cascola Acabamentos', url: caminhoFicha(FICHAS['acabamentos']) },
+  },
+  // Selante acrílico Portas & Janelas: a mesma pasta branca e os mesmos tempos da ficha técnica.
+  'portas-janelas': {
+    estados: [
+      { cor: '#f7f6f2', rug: 0.34, verniz: 0.4 },
+      { cor: '#f3f2ee', rug: 0.55, verniz: 0.12 },
+      { cor: '#efeeea', rug: 0.78, verniz: 0.02 },
+    ],
+    relevo: { tipo: 'liso', forca: 0.18 },
+    borda: 0.08,
+    comoCura: 'Selante acrílico à base d\'água: forma película em 20 a 25 minutos; depois de curado, fica flexível e aceita pintura.',
+    cura: [['20–25 min', 'forma a película'], ['2,5 mm a cada 24 h', 'cura em superfícies porosas'], ['24–72 h', 'cura total']],
+    fonte: { nome: 'Ficha técnica Cascola Portas & Janelas', url: caminhoFicha(FICHAS['portas-janelas']) },
+  },
   // Cascorez Artesanato (PVAc em dispersão aquosa): "líquido branco, viscoso" e o "filme seco
   // transparente", com alto brilho e flexível (ficha técnica). A opacidade cai na secagem.
   'cascorez-artesanato': {

@@ -23,6 +23,7 @@ import { Caminho, criarCordao, criarCamada, perfilRedondo } from '../cordao.js';
 import { embalagem, pincelCascola, pano, seguirCaminho, girar } from '../pecas.js';
 import { pincelar } from '../pinceladas.js';
 import { reto, limita } from '../motor.js';
+import { frascoPVA } from '../frascos.js';
 import { relevo } from '../materia.js';
 
 // ---------------------------------------------------------------- textura da cola pincelada
@@ -112,6 +113,7 @@ const PAREDE = [1.40, 1.55, -0.30 + 0.0005];  // pivô do quadro pendurado (vers
 export default {
   id: 'sala-quadro', produto: 'cascorez-artesanato', comodo: 'sala',
   titulo: 'Quadro de quebra-cabeça',
+  frascos: true,                                         // usa o frasco de Cascorez Artesanato do Blender
   // Os alvos ficam no ar, na frente do rack (x > -0,60) ou na frente da parede (z > -0,30)
   // Os alvos ficam no ar, na frente do rack (x < 4,40) ou na frente da parede (z > -0,30)
   tomadas: {
@@ -223,9 +225,16 @@ export default {
     quadro.add(moldura);
 
     // ---- ferramentas
-    const frasco = new THREE.Group(), garrafa = embalagem('cascorez-artesanato', 0.17);
-    garrafa.rotation.z = Math.PI; garrafa.position.y = 0.17; frasco.add(garrafa);   // bico na origem, corpo para +Y
-    const trincha = pincelCascola(), trapo = pano('#f2efe4', 0.025);   // o pincel de 1 polegada do pincel.blend
+    // frasco de Cascorez Artesanato 250 g do Blender (colas_pva_cascola.glb): bico na origem, corpo
+    // para +Y. Sem o .glb, a embalagem simples na mesma pose.
+    let frasco = frascoPVA('Cascorez_Artesanato_250g');
+    if (!frasco) {
+      frasco = new THREE.Group();
+      const garrafa = embalagem('cascorez-artesanato', 0.17);
+      garrafa.rotation.z = Math.PI; garrafa.position.y = 0.17; frasco.add(garrafa);
+      frasco.userData.apertar = (k) => garrafa.scale.set(1 + 0.05 * k, 1, 1 - 0.1 * k);
+    }
+    const trincha = pincelCascola(), trapo = pano('#e8b630', 0.025);   // pano: flanela amarela (aparece contra a figura clara)   // o pincel de 1 polegada do pincel.blend
     frasco.name = 'Frasco'; trincha.name = 'Pincel'; trapo.name = 'Pano';
     raiz.add(frasco, trincha, trapo);
     const EM_PE_FRASCO = girar([0, -1, 0], [-1, 0, -0.35]);          // de bico para cima, rótulo para a sala
@@ -236,7 +245,7 @@ export default {
     // mundo; nas pinceladas o cabo balança para trás do movimento (pinceladas.js). poseDe(dw) é a pose
     // de espera (cabo inclinado para -dw em z).
     const poseDe = (dw, i = 0.62) => girar([0, Math.cos(i), -dw * Math.sin(i)], [0, dw * Math.sin(i), Math.cos(i)]);
-    const ESPERA_PINCEL = [4.20, 0.82, 1.70];
+    const ESPERA_PINCEL = [4.38, 0.78, 1.76];   // fora da frente da câmera da tomada "pincel" (≥ 15 cm)
     r.objeto('pincel', trincha, { pos: ESPERA_PINCEL, rot: poseDe(-1), vis: false, quaternio: true });
     // pano: três passadas em zigue-zague sobre a figura
     const zigue = [MZ - 0.04, 0, -MZ + 0.04].flatMap((z, i) => (i % 2 ? [[-MX + 0.04, z], [MX - 0.04, z]] : [[MX - 0.04, z], [-MX + 0.04, z]]));
@@ -311,7 +320,7 @@ export default {
       quadro.quaternion.copy(q.copy(DEITADO).slerp(EM_PE, v('gira')));
       // frasco: chacoalha (agita) e amassa um pouco quando é apertado
       frasco.position.y += 0.035 * v('agita') * Math.sin(t * 26);
-      garrafa.scale.set(1 + 0.05 * v('aperta'), 1, 1 - 0.1 * v('aperta'));
+      frasco.userData.apertar(v('aperta'));
       // fio de cola: cada pedaço aparece atrás do bico e some quando o pincel passa na faixa dele
       const fS = v('fS');
       for (let i = 0; i < FAIXAS; i++) {

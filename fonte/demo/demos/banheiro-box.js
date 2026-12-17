@@ -4,27 +4,30 @@
 // com água e detergente neutro. (A versão com o silicone velho e mofado está em demos/com-problema/.)
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilRedondo, perfilCantoAlto, perfilFita, deslocar, faixaDaJunta } from '../cordao.js';
-import { pistola, espatula, pano, seguirCaminho, seguirCanto, rolinhoFita, pontaPuxada, materialFita, orientar } from '../pecas.js';
+import { pistola, espatulaAcabamento, pano, seguirCaminho, seguirCantoEspatula, rolinhoFita, pontaPuxada, materialFita, orientar, fundoNaDirecao } from '../pecas.js';
 import { reto, limita, mistura } from '../motor.js';
 
 // A junta: canto entre a face do perfil (x = 3,898, olhando para o banheiro) e a parede (z = -3,85).
 // Vai de cima (embaixo do trilho de cima) até embaixo (em cima do trilho de baixo).
 const XJ = 3.898, ZJ = -3.85, Y0 = 3.184, Y1 = 5.096;
 const FITA_PAREDE = 0.0225, FITA_PERFIL = 0.019;
+const OLHO = [3.72, 4.58, -2.70];                    // ponto fixo da câmera na aplicação
 
 export default {
   id: 'banheiro-box', produto: 'silicone-banheiro-cozinha', comodo: 'banheiro',
   titulo: 'Box',
-  // os alvos ficam no ar, do lado de fora do box (a barreira não deixa a câmera passar pelo vidro nem pelo gabinete)
-  // A câmera fica quase sempre no vão entre o gabinete e o box (x de 3,6 a 3,86), olhando a parede de frente:
-  // assim a ferramenta, que se inclina para o lado da bancada, não tampa o bico.
+  // Na aplicação a câmera fica parada num ponto só (OLHO): no vão entre o gabinete e o box, na altura
+  // dos olhos, a 1,25 m da junta, olhando a parede de frente (a ferramenta, que se inclina para o lado
+  // da bancada, não tampa o bico). As tomadas alto, meio, baixo e cura têm a mesma posição e só mudam
+  // o alvo: a cena só gira a câmera no lugar (cena.js, voo de "cabeça"), como quem baixa a cabeça para
+  // acompanhar a aplicação. A pessoa ainda pode girar a câmera em volta (360°).
   tomadas: {
     // de longe, da porta: o box inteiro e a junta de cima a baixo
     geral: { camera: [3.32, 4.32, -2.12], alvo: [3.88, 4.14, -3.84] },
-    alto: { camera: [3.74, 5.00, -3.30], alvo: [3.875, 4.97, -3.82] },
-    meio: { camera: [3.74, 4.40, -3.25], alvo: [3.875, 4.18, -3.82] },
-    baixo: { camera: [3.74, 3.74, -3.22], alvo: [3.875, 3.37, -3.82] },
-    cura: { camera: [3.79, 4.19, -3.68], alvo: [3.888, 4.12, -3.842] },
+    alto: { camera: OLHO, alvo: [3.875, 4.92, -3.82] },
+    meio: { camera: OLHO, alvo: [3.875, 4.18, -3.82] },
+    baixo: { camera: OLHO, alvo: [3.875, 3.40, -3.82] },
+    cura: { camera: OLHO, alvo: [3.888, 4.12, -3.842] },
   },
   // luz de trabalho rasante, do lado da bancada: a parede quase não recebe, a face do perfil e o filete
   // recebem. Assim o silicone branco aparece contra a parede branca (com luz de frente, some).
@@ -62,9 +65,9 @@ export default {
     const Y1F = 5.084, Y0F = 3.19;
     const caminhoFerramenta = new Caminho([[XJ, Y1F, ZJ], [XJ, Y0F, ZJ]], { normal: [0, 0, 1] });
     const noCordao = (sf) => (Y1 - mistura(Y1F, Y0F, sf)) / (Y1 - Y0);
-    const trapo = pano('#f2efe4', 0.026);
+    const trapo = pano('#f2efe4', 0.026, { quina: true });
     const arma = pistola('silicone-banheiro-cozinha');
-    const alisa = espatula(0.014, { corLamina: '#f1f1ee', corCabo: '#e6691d', comprimento: 0.05 });
+    const alisa = espatulaAcabamento();
     const rolo = rolinhoFita(FITA_PAREDE), ponta = pontaPuxada(FITA_PAREDE);
     arma.name = 'Pistola'; alisa.name = 'Alisa'; rolo.name = 'RoloFita'; trapo.name = 'Pano'; ponta.name = 'PontaFita';
     raiz.add(trapo, arma, alisa, rolo, ponta);
@@ -73,9 +76,14 @@ export default {
       const y = mistura(Y1F, Y0F, sf);
       return y > 4.98 ? mistura(alto, normal, limita((Y1F - y) / 0.1)) : normal;
     };
-    seguirCanto(r, 'alisa', alisa, caminhoFerramenta, { largura: 0.014, inclina: (sf) => deitada(sf, 0.25, 0.7), repouso: { recua: 0.22 }, saida: { recua: 0.3 } });
-    // pano: encostado no canto, pela bissetriz
-    const caminhoPano = new Caminho([[XJ - 0.029, 5.05, ZJ + 0.029], [XJ - 0.029, 3.21, ZJ + 0.029]], { normal: [0, 0, 1] });
+    // espátula de acabamento: o canto de raio 6 mm na junta e as arestas deitadas na parede e no perfil
+    seguirCantoEspatula(r, 'alisa', alisa, caminhoFerramenta, { inclina: (sf) => deitada(sf, 0.25, 0.5), repouso: { recua: 0.22 }, saida: { recua: 0.3 } });
+    // pano de pé sobre a dobra, encostado no canto pela bissetriz: a dobra fica a 0,3 mm da parede e
+    // do perfil (afastamentos achados pela malha do pano, nas duas direções)
+    const quatPano = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(...BIS).cross(new THREE.Vector3(0, 1, 0)).normalize(), new THREE.Vector3(...BIS), new THREE.Vector3(0, 1, 0)));
+    const dParede = fundoNaDirecao(trapo, quatPano, [0, 0, 1]) + 0.0003, dPerfil = fundoNaDirecao(trapo, quatPano, [-1, 0, 0]) + 0.0003;
+    const caminhoPano = new Caminho([[XJ - dPerfil, 5.05, ZJ + dParede], [XJ - dPerfil, 3.24, ZJ + dParede]], { normal: [0, 0, 1] });
     seguirCaminho(r, 'pano', trapo, caminhoPano, { fixo: { eixo: BIS, lado: [0, 1, 0] }, repouso: { recua: 0.25 }, saida: { recua: 0.25 } });
     // pistola: inclinada 39° da vertical, na bissetriz do canto. O canto é apertado (parede atrás, vidro
     // de um lado, gabinete do outro), então ela gira um pouco no próprio eixo na descida (de 125° no alto
@@ -104,7 +112,7 @@ const g = THREE.MathUtils.degToRad(
     const chegar = (nome) => r.mostra(nome).vai(nome + '.livre', 0, 1.1);
     // a pistola só desencosta 2 cm (sai pelo 'desloca'); as outras recuam 8 cm pelo próprio eixo
     const terminar = (nome) => r.vai(nome + '.recuo', nome === 'pistola' ? 0.02 : 0.08, 0.35).vai(nome + '.livre', 1, 0.9).mostra(nome, false).vai(nome + '.recuo', 0, 0.01);
-    // a câmera desce junto com a ferramenta (de 'alto' até 'baixo')
+    // a câmera, parada no OLHO, baixa a "cabeça" junto com a ferramenta (alvo de 'alto' até 'baixo')
     const descer = (nome, dur) => { chegar(nome); r.tomada('alto', 1.0).espera(0.2).tomada('baixo', dur, true).vai(nome + '.s', 1, dur, reto); terminar(nome); };
 
     // ---- roteiro
@@ -122,15 +130,18 @@ const g = THREE.MathUtils.degToRad(
     r.legenda('Limpe a junta com álcool doméstico: ela precisa estar limpa, seca e sem gordura.');
     descer('pano', 3.2);
     // fita crepe: o rolo desce colando a fita na parede e depois na face do perfil
-    r.tomada('meio', 1.3).legenda('Para um acabamento reto, cole fita crepe dos dois lados da junta.');
-    // rolo: 0→1 chega no alto da fita da parede; 1→2 vai pelo ar até o alto do perfil; 2→3 encosta; 3→4 sai
-    r.vai('rolo', 1, 0.7).vai('fitaA', 1, 2.4, reto).vai('rolo', 2, 0.9).vai('rolo', 3, 0.4).vai('fitaB', 1, 2.4, reto).vai('rolo', 4, 0.6);
+    r.tomada('alto', 1.3).legenda('Para um acabamento reto, cole fita crepe dos dois lados da junta.');
+    // rolo: 0→1 chega no alto da fita da parede; 1→2 vai pelo ar até o alto do perfil; 2→3 encosta; 3→4 sai.
+    // A câmera baixa a cabeça junto com o rolo em cada fita e volta para o alto entre as duas.
+    r.vai('rolo', 1, 0.7).tomada('baixo', 2.4, true).vai('fitaA', 1, 2.4, reto);
+    r.tomada('alto', 1.3).vai('rolo', 2, 0.9).vai('rolo', 3, 0.4).tomada('baixo', 2.4, true).vai('fitaB', 1, 2.4, reto).vai('rolo', 4, 0.6);
     r.legenda('Corte o bico em 45° e aplique um cordão contínuo, de cima a baixo, sem parar no meio.');
     descer('pistola', 7);
     r.legenda('Alise com a espátula umedecida em água com detergente neutro.');
     descer('alisa', 4.5);
-    r.tomada('meio', 1.2).legenda('Tire a fita logo depois de alisar, antes de formar a película.');
-    r.espera(0.3).vai('tiraA', 1, 2, reto).espera(0.3).vai('tiraB', 1, 2, reto).espera(0.3);
+    // a fita sai de baixo para cima: a câmera levanta a cabeça junto e volta para baixo entre as duas
+    r.tomada('baixo', 1.2).legenda('Tire a fita logo depois de alisar, antes de formar a película.');
+    r.espera(0.3).tomada('alto', 2, true).vai('tiraA', 1, 2, reto).tomada('baixo', 1.0).espera(1.0).tomada('alto', 2, true).vai('tiraB', 1, 2, reto).espera(0.3);
     r.tomada('cura').legenda('O silicone sai branco e brilhante. Em 5 a 10 minutos forma uma película e não gruda mais no dedo.');
     r.cura(0).vai('cura', 1, 3.5);
     r.legenda('Por dentro, cura de 2 a 3 mm por dia. Espere a cura total, de 24 a 72 horas, antes de usar o chuveiro.');

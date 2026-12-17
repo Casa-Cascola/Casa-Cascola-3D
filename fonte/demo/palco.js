@@ -166,6 +166,9 @@ export async function abrirDemo(id, { t = 0, pausado = false, direto = false } =
   }
   if (elLegenda) elLegenda.textContent = 'Preparando a demonstração…';
   prepararCamera(def);
+  // área da tela em que a cena põe a imagem (cena.js): a demonstração pode pedir a coluna à direita
+  // do painel (def.area = 'direita'), melhor para assuntos em pé, como uma junta vertical
+  estado.areaDemo = def.area || null;
   cena.aoMudarModo();
   cena.voar({ ...tomadaDe(def, 'geral'), exato: true }, 1.4);
 
@@ -223,6 +226,11 @@ function montar(eu, grupo) {
   foco.target.position.copy(def.luz?.alvo ? new THREE.Vector3(...def.luz.alvo) : alvo);
   foco.target.updateMatrixWorld();
   foco.intensity = def.luz?.forca ?? 6;
+  // abertura do cone (radianos): um cone mais fechado ilumina só a área da aplicação (e não deixa uma
+  // mancha de luz no piso); a sombra fica com mais resolução no mesmo mapa
+  const ANGULO_PADRAO = 0.8;
+  foco.angle = def.luz?.angulo ?? ANGULO_PADRAO;
+  eu.desfazer.push(() => { foco.angle = ANGULO_PADRAO; });
   // a sombra da luz de trabalho só é redesenhada quando a cena muda (ir), e não quando a pessoa
   // gira a câmera com a animação parada
   foco.shadow.autoUpdate = false;
@@ -231,6 +239,14 @@ function montar(eu, grupo) {
   // as paredes e o piso assados recebem a sombra das ferramentas só enquanto a demonstração está aberta
   sombraNasAssadas(true);
   eu.desfazer.push(() => sombraNasAssadas(false));
+  // A sombra da luz de trabalho é refeita a cada quadro da reprodução. As peças paradas do cômodo já
+  // têm a sombra delas na luz assada: enquanto a demonstração está aberta, só fazem sombra as peças
+  // da demonstração (ferramentas, cordões, o que está em `raiz`) e as do cômodo que ela pega para
+  // mexer (ctx.pega). Isso tira da passada de sombra de 30 a 60 desenhos por quadro. A luz do teto e
+  // o sol não são afetados: as sombras deles ficam paradas enquanto se está dentro do cômodo.
+  const sombraOriginal = new Map();
+  grupo.traverse((o) => { if (o.isMesh) { sombraOriginal.set(o, o.castShadow); o.castShadow = false; } });
+  eu.desfazer.push(() => { for (const [o, v] of sombraOriginal) o.castShadow = v; });
 
   const achar = (nome) => grupo.getObjectByName(nome) || scene.getObjectByName(nome);
   const guardar = (o) => {
@@ -251,6 +267,7 @@ function montar(eu, grupo) {
       const o = achar(nome);
       if (!o) { console.warn('Demonstração', def.id, ': não achei o objeto', nome); return new THREE.Object3D(); }
       guardar(o);
+      o.traverse((m) => { if (m.isMesh && sombraOriginal.has(m)) m.castShadow = true; });   // peça que se mexe: faz sombra
       return o;
     },
     esconde(...nomes) { for (const n of nomes) ctx.pega(n).visible = false; },
@@ -309,6 +326,7 @@ export function fecharDemo(trocando = false) {
   }
   devolverCamera();
   if (painel) painel.hidden = true;
+  estado.areaDemo = null;
   if (trocando) return;
   estado.modo = 'explorar';
   palco.dataset.modo = 'explorar';

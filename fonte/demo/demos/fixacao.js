@@ -149,9 +149,9 @@ export function demoDeFixacao(p) {
         }
         zigue.push(...passadas);
       });
-      // Os dois panos ficam sempre na mesma posição (fixo): deitados (eixo = normal), com o lado
-      // mais comprido na vertical. Se acompanhassem o caminho, girariam nas curvas e na subida
-      // entre as áreas, e a borda deles raspava na peça ou na parede.
+      // O pano da limpeza fica sempre na mesma posição (fixo): deitado (eixo = normal), com as
+      // dobras para o lado. Se acompanhasse o caminho, giraria nas curvas e na subida
+      // entre as áreas, e a borda dele raspava na peça ou na parede.
       const DEITADO = { eixo: [0, 0, N], lado: [1, 0, 0] };
       seguirCaminho(r, 'pano', trapo, new Caminho(zigue, { normal: [0, 0, N] }), {
         fixo: DEITADO, repouso: { desloca: [-0.1, 0.18, N * 0.2] }, saida: { desloca: [-0.1, 0.18, N * 0.2] },
@@ -161,7 +161,7 @@ export function demoDeFixacao(p) {
       // o pano cobre o cordão de excesso (de 1,5 a 5,5 mm da borda) enquanto passa. De um trecho
       // para o outro ele vai pelo ar, 3 cm afastado da parede. sExcesso: intervalo [s0, s1] (fração
       // do caminho) em que o pano passa por cada trecho.
-      const RAIO_PANO = 0.0149, ptsLimpa = [], iniLimpa = [];
+      const RAIO_PANO = 0.015, ptsLimpa = [], iniLimpa = [];   // meia largura do pano dobrado de 12 cm (3 cm)
       (p.excesso || []).forEach((e, i) => {
         const pts = pontosDaBorda({ ...e, ...(e.arco ? {} : { x0: e.x0 - 0.008, x1: e.x1 + 0.008 }) }, RAIO_PANO + 0.0005).map(([x, y]) => naParedeEm(x, y, 0.0004));
         if (i > 0) {
@@ -173,7 +173,24 @@ export function demoDeFixacao(p) {
       });
       const lim = new Caminho(ptsLimpa, { normal: [0, 0, N] });
       const sExcesso = iniLimpa.map((par) => par.map((j) => lim.acum[j] / lim.comprimento));
-      seguirCaminho(r, 'alcool', trapo2, lim, { fixo: DEITADO, repouso: { desloca: [-0.12, -0.08, N * 0.18] }, saida: { desloca: [0.12, -0.08, N * 0.18] } });
+      // Numa borda redonda o pano quadrado gira junto com a borda: a aresta dele fica sempre paralela
+      // à borda (de lado, o canto do pano entraria na canopla). Ângulo do lado do pano (0 = DEITADO):
+      // na borda reta 0; no arco, a direção da tangente (ângulo do ponto + 90°); no ar, de um trecho
+      // para o outro, vai girando até o ângulo do próximo trecho (o pano é quadrado: gira o que falta
+      // até o múltiplo de 90° mais próximo).
+      const angulos = (p.excesso || []).map((e) => (e.arco ? [e.a0 + 90, e.a1 + 90] : [0, 0]));
+      const perto90 = (de, para) => para - 90 * Math.round((para - de) / 90);
+      const anguloPano = (s) => {
+        const i = sExcesso.findIndex(([s0, s1]) => s <= s1);
+        if (i < 0) return angulos[angulos.length - 1][1];
+        const [s0, s1] = sExcesso[i], [g0, g1] = angulos[i];
+        if (s >= s0) return g0 + (g1 - g0) * (s - s0) / Math.max(1e-6, s1 - s0);
+        if (i === 0) return g0;
+        const fimAnt = angulos[i - 1][1], ini = perto90(fimAnt, g0), s1a = sExcesso[i - 1][1];
+        return fimAnt + (ini - fimAnt) * (s - s1a) / Math.max(1e-6, s0 - s1a);
+      };
+      const panoNaBorda = (s) => { const a = anguloPano(s) * Math.PI / 180; return { eixo: [0, 0, N], lado: [Math.cos(a), Math.sin(a), 0] }; };
+      seguirCaminho(r, 'alcool', trapo2, lim, { fixo: panoNaBorda, repouso: { desloca: [-0.12, -0.08, N * 0.18] }, saida: { desloca: [0.12, -0.08, N * 0.18] } });
 
       // objetos que saem de cena durante a aplicação
       const afastados = (p.afastar || []).map(({ nome, para }) => {

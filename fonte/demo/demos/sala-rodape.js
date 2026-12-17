@@ -31,13 +31,12 @@ export default {
   // Os alvos ficam no ar, na frente da parede (z > -0,30)
   tomadas: {
     geral: { camera: [1.82, 0.32, 0.80], alvo: [1.40, 0.20, -0.22], retrato: { camera: [1.85, 0.4, 1.25], alvo: [1.40, 0.2, -0.2] } },
-    perto: { camera: [1.94, 0.25, 0.32], alvo: [1.40, 0.16, -0.24] },
-    fora: { camera: [1.75, 0.42, 0.74], alvo: [1.40, 0.30, 0.0], retrato: { camera: [1.80, 0.5, 1.15], alvo: [1.40, 0.3, 0.0] } },
-    verso: { camera: [1.50, 0.40, 0.56], alvo: [1.40, 0.30, 0.0] },
-    versoE: { camera: [0.90, 0.30, 0.44], alvo: [1.06, 0.33, 0.0], retrato: { camera: [0.86, 0.34, 0.72], alvo: [1.06, 0.3, 0.0] } },
-    versoD: { camera: [1.57, 0.30, 0.44], alvo: [1.73, 0.33, 0.0], retrato: { camera: [1.53, 0.34, 0.72], alvo: [1.73, 0.3, 0.0] } },
-    excessoE: { camera: [1.12, 0.31, 0.14], alvo: [1.00, 0.18, -0.26] },
-    excessoD: { camera: [1.90, 0.31, 0.14], alvo: [1.78, 0.18, -0.26] },
+    // Câmera como na gravação de um vídeo de demonstração: parada, sem acompanhar a ferramenta e sem
+    // ir e voltar de closes. `longe`: da frente e de cima, a ~1,1 m, mostra o rodapé inteiro (1,20 m),
+    // fora da parede e na parede, e a faixa da parede atrás dele: da etapa "Por que usar" até o
+    // excesso sair a câmera não se mexe. No celular em pé (retrato) ela fica mais longe e mais alta
+    // (de mais longe e baixa, o pufe da sala entra na frente).
+    longe: { camera: [1.62, 0.62, 0.85], alvo: [1.40, 0.20, -0.10], retrato: { camera: [1.55, 1.60, 1.35], alvo: [1.40, 0.20, -0.10] } },
   },
   luz: { pos: [1.95, 1.35, 0.9], alvo: [1.4, 0.15, -0.25], forca: 6 },
 
@@ -113,19 +112,21 @@ export default {
     const fracao = (s, [s0, s1]) => limita((s - s0) / (s1 - s0));
 
     // ---- ferramentas
-    const arma = pistola('nao-mais-pregos'), trapo = pano('#f2efe4', 0.022), trapoParede = pano('#f2efe4', 0.022), umido = pano('#e6eef2', 0.016);
+    // panos de limpeza: flanela amarela (aparece contra a parede branca); o úmido, de tirar o excesso, é claro
+    const arma = pistola('nao-mais-pregos'), trapo = pano('#e8b630', 0.028), trapoParede = pano('#e8b630', 0.028), umido = pano('#e6eef2', 0.016);
     arma.name = 'Pistola'; trapo.name = 'Pano'; trapoParede.name = 'PanoParede'; umido.name = 'PanoUmido';
     raiz.add(arma, trapo, trapoParede, umido);
     // Pistola com pose fixa: eixo (do bico para o cabo) a 45° da normal do verso, inclinado para cima;
-    // a ponta desce e o corpo vem atrás (puxada). O cabo fica para +x; a abertura do berço, para -x.
+    // a ponta desce e o corpo vem atrás (puxada). O cabo fica para baixo, na direção do chão.
     seguirCaminho(r, 'pistola', arma, caminho, {
-      fixo: { eixo: [0, Math.SQRT1_2, Math.SQRT1_2], lado: [1, 0, 0] },
+      fixo: { eixo: [0, Math.SQRT1_2, Math.SQRT1_2], lado: [0, -1, 0] },
       repouso: { desloca: [0.1, 0.25, 0.3] }, saida: { desloca: [0.12, 0.2, 0.32] },
     });
     // pano seco: primeiro na faixa da parede que recebe o rodapé, depois no verso da peça (zigue-zague)
     const faixa = [-MEIO + 0.04, MEIO - 0.04].map((x) => naParedeEm(x, 0, 0.0005));
     seguirCaminho(r, 'parede', trapoParede, new Caminho([faixa[0], faixa[1]], { normal: [0, 0, 1] }), {
-      inclina: 0, repouso: { desloca: [-0.08, 0.2, 0.25] }, saida: { desloca: [0.08, 0.2, 0.25] },
+      // chega e sai por fora das pontas da peça, que está levantada na frente da parede
+      inclina: 0, repouso: { desloca: [-0.12, 0.2, 0.25] }, saida: { desloca: [0.12, 0.2, 0.25] },
     });
     const zigue = [0.025, 0, -0.025].flatMap((y, i) => (i % 2 ? [[-MEIO + 0.04, y], [MEIO - 0.04, y]] : [[MEIO - 0.04, y], [-MEIO + 0.04, y]]));
     seguirCaminho(r, 'pano', trapo, new Caminho(zigue.map(([x, y]) => noVersoFora(x, y)), { normal: [0, 0, 1] }), {
@@ -142,38 +143,35 @@ export default {
     // ---- roteiro
     r.etapa('porque').tomada('geral', 0.01).anima('destaque', 1, 1);
     r.legenda('O rodapé é colado direto na parede: sem prego, sem parafuso e sem furar.').destaca(/pregos/).espera(4.6);
-    r.tomada('perto', 2.2);
+    r.tomada('longe', 2.4);
     r.legenda('O Não Mais Pregos tem agarre imediato: a peça fica no lugar assim que é pressionada.').destaca(/Agarre/).espera(4.8);
     r.legenda('A instalação é rápida e sem esforço, e ele suporta até 700 kg em 10 cm².').destaca(/Instalação/, /700/).espera(4.8);
 
     r.etapa('aplicacao').anima('destaque', 0, 0.6);
-    r.legenda('As superfícies precisam estar firmes, limpas e secas, sem poeira, óleo ou graxa.').tomada('fora', 1.6);
+    // a câmera fica parada no plano `longe` até o fim da cura
+    r.legenda('As superfícies precisam estar firmes, limpas e secas, sem poeira, óleo ou graxa.');
     r.vai('peca.pos', [CX, CY + 0.01, CZ + AFASTA * 0.6], 0.9).vai('peca.pos', fora, 0.8).vai('peca.rot', [Math.PI, 0, 0], 1.4);
     chegar('parede'); r.vai('parede.s', 1, 1.6, reto); terminar('parede');
-    r.tomada('verso', 1.2);
     chegar('pano'); r.vai('pano.s', 1, 2.4, reto); terminar('pano');
     r.legenda('Corte o bico em 45° e aplique o Não Mais Pregos com a pistola, em cordões na vertical.');
-    r.tomada('versoE', 1.2);
     chegar('pistola');
-    // a câmera acompanha a pistola, do primeiro cordão (à esquerda) ao último
+    // a pistola faz os cordões da esquerda para a direita, atravessando o quadro
     const durCordao = sCordao.map(([s0, s1]) => Math.max(0.8, (s1 - s0) * 14)), PULO = 0.6;
-    r.tomada('versoD', durCordao.reduce((a, b) => a + b, 0) + PULO * (sCordao.length - 1), true);
     sCordao.forEach(([, s1], i) => {
       r.vai('pistola.s', s1, durCordao[i], reto);
       if (i < sCordao.length - 1) r.vai('pistola.s', sCordao[i + 1][0], PULO);
     });
     terminar('pistola');
-    r.tomada('fora', 1.3).legenda('Junte as partes e pressione com firmeza. Dá para ajustar a posição em até 10 minutos.');
+    r.espera(0.6).legenda('Junte as partes e pressione com firmeza. Dá para ajustar a posição em até 10 minutos.');
     r.cura(0);
-    r.vai('peca.rot', [0, 0, 0], 1.4).vai('peca.pos', [CX, CY, CZ + 0.08], 0.9).tomada('perto', 1.2);
+    r.vai('peca.rot', [0, 0, 0], 1.4).vai('peca.pos', [CX, CY, CZ + 0.08], 0.9);
     r.vai('peca.pos', [CX, CY, CZ + FOLGA + ALT * 1.6], 0.6).anima('excesso', 1, 0.5).vai('peca.pos', colada, 0.5).espera(1.2);
-    r.tomada('excessoE', 1.2).legenda('Retire o excesso com um pano umedecido com água ou álcool doméstico, antes de secar.');
-    chegar('umido'); r.tomada('excessoD', 2.8, true).vai('umido.s', 1, 2.8, reto); terminar('umido');
-    r.tomada('perto', 1.2);
+    r.legenda('Retire o excesso com um pano umedecido com água ou álcool doméstico, antes de secar.');
+    chegar('umido'); r.vai('umido.s', 1, 2.8, reto); terminar('umido');
     r.legenda('Depois de 10 minutos ele começa a endurecer. Em 24 horas, a colagem resiste de 50 a 70 kgf/cm².').cura(1).vai('cura', 1, 3.6);
     r.legenda('A cura total leva de 24 a 72 horas. Depois de seco, o rodapé aceita pintura.').cura(2).vai('cura', 2, 3.6);
 
-    r.etapa('resultado').tomada('geral', 1.6);
+    r.etapa('resultado').tomada('geral', 2.2);
     r.legenda('Rodapé firme na parede, sem pregos e sem furos.').espera(4);
     r.legenda('Agarre imediato, instalação rápida e sem pregos nem parafusos.').destaca().espera(4.4);
 

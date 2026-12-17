@@ -427,7 +427,9 @@ function montarPontos() {
       el.dataset.ponto = p.demo;
       el.setAttribute('aria-label', `${p.nome}: ver aplicação`);
       camadaPontos.appendChild(preencher(el, p));
-      pontos.push({ el, comodo, p: new THREE.Vector3(...p.pos) });
+      // `lado` (opcional) fixa o lado do nome: 'esquerda', 'acima' ou 'abaixo'; sem ele, o nome fica à direita
+      if (p.lado === 'acima' || p.lado === 'abaixo') el.classList.add(`is-${p.lado}`);
+      pontos.push({ el, comodo, p: new THREE.Vector3(...p.pos), esquerda: p.lado === 'esquerda' });
     }
   }
 }
@@ -456,7 +458,7 @@ function posicionarPontos(camera, canvas) {
     if (!oculto) {
       const x = (tmp.x * 0.5 + 0.5) * w;
       pt.el.style.transform = `translate3d(${x.toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * h).toFixed(1)}px, 0)`;
-      pt.el.classList.toggle('is-esquerda', x > w - 190);   // perto da borda direita, o nome vai para a esquerda da gota
+      pt.el.classList.toggle('is-esquerda', pt.esquerda || x > w - 190);   // perto da borda direita, o nome vai para a esquerda da gota
     }
   }
 }

@@ -50,7 +50,6 @@ export default {
 
   montar(ctx) {
     const { r, raiz } = ctx;
-    ctx.esconde('Banheiro_ToalhaRosto');                 // pendurada na beira da bancada, na frente das gavetas
 
     // ---- pivôs: a gaveta inteira (caixa + frente) e, dentro dela, a frente sozinha.
     // A caixa é filha da frente no .glb: primeiro a caixa vai para o pivô da gaveta, depois a

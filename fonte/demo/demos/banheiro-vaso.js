@@ -5,7 +5,7 @@
 // película. (A versão que começava com o silicone velho e mofado está em demos/com-problema/.)
 import * as THREE from 'three';
 import { Caminho, arcoElipse, criarCordao, perfilRedondo, perfilCantoAlto, deslocar, faixaDaJunta } from '../cordao.js';
-import { pistola, espatula, pano, seguirCaminho, seguirCanto } from '../pecas.js';
+import { pistola, espatulaAcabamento, pano, seguirCaminho, seguirCantoEspatula } from '../pecas.js';
 import { reto, limita } from '../motor.js';
 
 // Pé do vaso no piso (medido no banheiro.blend, depois do Subdivision): uma elipse.
@@ -48,15 +48,17 @@ export default {
     // ---- ferramentas: cada uma chega e sai em linha reta, ao longo do próprio cabo (sem girar perto do vaso)
     const trapo = pano('#f2efe4', 0.03);
     const arma = pistola('silicone-banheiro-cozinha');
-    const alisa = espatula(0.014, { corLamina: '#f1f1ee', corCabo: '#e6691d', comprimento: 0.05 });
+    const alisa = espatulaAcabamento();
     trapo.name = 'Pano'; arma.name = 'Pistola'; alisa.name = 'Alisa';
     raiz.add(trapo, arma, alisa);
     // chegam pelo lado direito e saem pelo esquerdo, subindo e vindo para a frente (longe da parede de trás)
     const vemVai = (sobe = 0.2) => ({ repouso: { desloca: [0.1, sobe, -0.18] }, saida: { desloca: [-0.1, sobe, -0.18] } });
-    // espátula com o fio atravessado no canto entre o pé e o piso, deitada para trás
-    seguirCanto(r, 'alisa', alisa, junta, { largura: 0.014, inclina: 0.7, ...vemVai() });
-    // o pano passa no piso, encostado no pé
-    const volta = new Caminho(arcoElipse(CX, CZ, AX + 0.037, AZ + 0.037, PISO + 0.001, A0, A1, 120), { normal: [0, 1, 0] });
+    // espátula de acabamento: o canto de raio 6 mm no canto entre o pé e o piso, uma aresta deitada no
+    // piso e a outra no pé, inclinada para trás do movimento
+    seguirCantoEspatula(r, 'alisa', alisa, junta, { inclina: 0.5, ...vemVai() });
+    // o pano (dobrado, deitado no piso) passa em volta do pé: o meio dele fica a 4,2 cm do pé, a
+    // metade da largura do pano (3,75 cm) mais a folga
+    const volta = new Caminho(arcoElipse(CX, CZ, AX + 0.042, AZ + 0.042, PISO + 0.001, A0, A1, 120), { normal: [0, 1, 0] });
     seguirCaminho(r, 'pano', trapo, volta, { inclina: 0, ...vemVai(0.12) });
     // pistola: deitada para trás e tombada para fora do vaso; a ponta do bico fica rente ao canto
     // Atrás do vaso fica a parede: no começo a pistola empurra (o corpo vai na frente, longe da parede)

@@ -166,7 +166,10 @@ export function iniciarCena(canvas, { aoProgresso }) {
       const ocupado = retanguloDoPainel(), c = canvas.getBoundingClientRect();
       if (ocupado) {
         const direita = Math.max(0, c.right - ocupado.right) * h, acima = Math.max(0, ocupado.top - c.top) * w;
-        if (direita > acima) return { x: -Math.min(0.3, (ocupado.right - c.left) / w / 2), y: 0.01 };
+        // a demonstração pode pedir a coluna à direita (estado.areaDemo = 'direita', para assuntos em
+        // pé), quando ela tem pelo menos 35 % da largura da tela
+        const pedeDireita = estado.areaDemo === 'direita' && c.right - ocupado.right > w * 0.35;
+        if (pedeDireita || direita > acima) return { x: -Math.min(0.3, (ocupado.right - c.left) / w / 2), y: 0.01 };
         return { x: 0, y: Math.min(0.3, (c.bottom - ocupado.top) / h / 2) };
       }
       return largo ? { x: -Math.min(0.24, 250 / w), y: 0.02 } : { x: 0, y: 0.16 };
@@ -203,6 +206,8 @@ export function iniciarCena(canvas, { aoProgresso }) {
 
   // ---- voo de câmera: interpola em volta do alvo (não atravessa a casa)
   // `reto`: velocidade constante (a câmera acompanha uma ferramenta que anda em linha reta)
+  // Se a câmera já está na posição de destino (menos de 3 cm), só o alvo gira em volta dela, como
+  // quem vira a cabeça (`cabeca`): a posição anda em linha reta só a diferença que sobrar.
   // Devolve uma promessa: true quando chega, false se alguém mexeu na câmera no caminho.
   let voo = null;
   const esf = new THREE.Spherical(), esfA = new THREE.Spherical(), esfB = new THREE.Spherical();
@@ -217,6 +222,7 @@ export function iniciarCena(canvas, { aoProgresso }) {
     return new Promise((chegou) => {
       voo = {
         reto, chegou, t0: performance.now(), dur: reduzMovimento ? 0.01 : dur * 1000,
+        cabeca: camera.position.distanceTo(destino.pos) < 0.03 ? { de: camera.position.clone(), ate: destino.pos } : null,
         alvoA: controles.target.clone(), alvoB: destino.alvo,
         a: { r: esfA.radius, phi: esfA.phi, theta: esfA.theta }, b: { r: esfB.radius, phi: esfB.phi, theta: esfA.theta + dT },
       };
@@ -370,12 +376,15 @@ export function iniciarCena(canvas, { aoProgresso }) {
       const t = Math.min(1, (agora - voo.t0) / voo.dur);
       const k = voo.reto ? t : suave(t);
       controles.target.lerpVectors(voo.alvoA, voo.alvoB, k);
-      esf.set(
-        THREE.MathUtils.lerp(voo.a.r, voo.b.r, k),
-        THREE.MathUtils.lerp(voo.a.phi, voo.b.phi, k),
-        THREE.MathUtils.lerp(voo.a.theta, voo.b.theta, k),
-      );
-      camera.position.copy(controles.target).add(tmp.setFromSpherical(esf));
+      if (voo.cabeca) camera.position.lerpVectors(voo.cabeca.de, voo.cabeca.ate, k);
+      else {
+        esf.set(
+          THREE.MathUtils.lerp(voo.a.r, voo.b.r, k),
+          THREE.MathUtils.lerp(voo.a.phi, voo.b.phi, k),
+          THREE.MathUtils.lerp(voo.a.theta, voo.b.theta, k),
+        );
+        camera.position.copy(controles.target).add(tmp.setFromSpherical(esf));
+      }
       camera.lookAt(controles.target);
       if (t >= 1) { const fim = voo; voo = null; aoMudarModo(); fim.chegou(true); }
     } else {
