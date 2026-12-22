@@ -17,6 +17,8 @@ import salaGuarnicao from './demos/sala-guarnicao.js';
 import salaRodapeCordao from './demos/sala-rodape-cordao.js';
 import salaBatenteAcabamentos from './demos/sala-batente-acabamentos.js';
 import salaBatentePortas from './demos/sala-batente-portas.js';
+import cozinhaGaveta from './demos/cozinha-gaveta.js';
+import cozinhaAparador from './demos/cozinha-aparador.js';
 
-const lista = [banheiroVaso, banheiroBox, banheiroEspelho, /* banheiroBancada, */ banheiroPortaToalha, banheiroSaboneteira, banheiroFitaBorda, banheiroGabinete, salaQuadro, salaRodape, salaRipado, salaGuarnicao, salaRodapeCordao, salaBatenteAcabamentos, salaBatentePortas];
+const lista = [banheiroVaso, banheiroBox, banheiroEspelho, /* banheiroBancada, */ banheiroPortaToalha, banheiroSaboneteira, banheiroFitaBorda, banheiroGabinete, salaQuadro, salaRodape, salaRipado, salaGuarnicao, salaRodapeCordao, salaBatenteAcabamentos, salaBatentePortas, cozinhaGaveta, cozinhaAparador];
 export const DEMOS = Object.fromEntries(lista.map((d) => [d.id, d]));

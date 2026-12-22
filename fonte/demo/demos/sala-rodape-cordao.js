@@ -5,26 +5,26 @@
 // Medidas do sala.glb: rodapé da parede do fundo (Sala_Rodape_Fundo_2, trecho à direita da porta,
 // x de 3,11 a 4,85), com o topo em y = 0,13 e a frente em z = -0,285; a parede fica no plano
 // z = -0,30. A junta é o canto entre a parede (superfície A, normal +z) e o topo do rodapé
-// (superfície B, normal +y); ela vai de x = 4,20 a 3,25 (andando para -x, t × n aponta para +y). Começa
+// (superfície B, normal +y); ela vai de x = 4,20 até a guarnição da porta (andando para -x, t × n aponta para +y). Começa
 // a 65 cm do canto: a pistola se deita para trás (+x) e a haste dela passaria da parede da direita.
 import { demoDeSelante } from './selante.js';
 
 export default demoDeSelante({
   id: 'sala-rodape-cordao', produto: 'acabamentos', titulo: 'Rodapé',
-  junta: { de: [4.20, 0.13, -0.30], ate: [3.25, 0.13, -0.30], normal: [0, 0, 1] },
+  junta: { de: [4.20, 0.13, -0.30], ate: [3.118, 0.13, -0.30], normal: [0, 0, 1] },
   // fita crepe na parede, 3 mm acima do canto
   fita: { superficie: 'n', largura: 0.019, folga: 0.003 },
   cordao: [0.0075, 0.0055], alisado: [0.0062, 0.0062],
-  // geral: o alvo aparece no meio da área livre da tela (fora do painel do Zeca)
-  // Câmera (tomadasDaJunta, selante.js): um plano parado em 3/4, a partir do fim da junta e um pouco
-  // de cima, longe o bastante para a junta inteira (95 cm) e a ferramenta caberem no quadro
-  vista: { trecho: { n: 1, b: 0.5, t: 0.25, dist: 1.05 } },
+  // Câmera (tomadasDaJunta, selante.js): em 3/4 e um pouco de cima. De longe (95 cm), a junta inteira
+  // cabe no quadro ("Por que usar" e cura); nos passos ela fica parada a 68 cm da junta, onde dá para
+  // ver o cordão, e só vira a cabeça do começo para o fim da junta junto com a ferramenta
+  vista: { trecho: { n: 1, b: 0.8, t: 0.25, dist: 0.95, retrato: 1.7 }, cabeca: { dist: 0.68, de: 0.27, ate: 0.70 } },
   tomadas: {
-    geral: { camera: [3.98, 0.50, 0.80], alvo: [3.66, 0.13, -0.25], retrato: { camera: [3.92, 0.62, 1.3], alvo: [3.72, 0.14, -0.22] } },
+    geral: { camera: [3.98, 0.50, 0.80], alvo: [3.60, 0.13, -0.25], retrato: { camera: [3.92, 0.62, 1.3], alvo: [3.66, 0.14, -0.22] } },
   },
-  // luz de trabalho rasante, quase encostada na parede, vinda da direita: a parede e o topo do
-  // rodapé recebem pouca luz e o cordão branco ganha brilho e sombra
-  luz: { pos: [4.60, 0.42, -0.16], alvo: [3.72, 0.13, -0.29], forca: 7, angulo: 0.45 },
+  // luz de trabalho da direita e de cima, a 45° da parede: o cordão branco ganha brilho e sombra.
+  // Exposição um pouco menor (parede clara): a parede sai do branco puro e o cordão aparece contra ela
+  luz: { pos: [4.70, 1.05, 0.45], alvo: [3.72, 0.13, -0.29], forca: 4.5, angulo: 0.75, exposicao: 0.86 },
   textos: {
     porque: [
       ['A junta entre o rodapé e a parede recebe um cordão de Acabamentos: fica vedada e com acabamento reto.'],

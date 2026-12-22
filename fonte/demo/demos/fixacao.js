@@ -42,7 +42,7 @@ import { reto, limita } from '../motor.js';
 export function demoDeFixacao(p) {
   return {
     id: p.id, produto: p.produto, comodo: 'banheiro', titulo: p.titulo,
-    tomadas: p.tomadas, luz: p.luz,
+    tomadas: p.tomadas, luz: p.luz, area: p.area,
 
     montar(ctx) {
       const { r, raiz } = ctx;
@@ -82,7 +82,7 @@ export function demoDeFixacao(p) {
         const g = new THREE.Group();
         g.position.set(x, 0, VERSO);
         const c = new Caminho([[0, y1, 0], [0, y0, 0]], { normal: [0, 0, -N] });
-        const m = criarCordao(c, perfilRedondo(LARG, ALT), mat.mat, { passo: 0.002, pontas: 'cupula', variacao: 0.06, ondula: 0.05, semente: 21 + i });
+        const m = criarCordao(c, perfilRedondo(LARG, ALT, 12), mat.mat, { passo: 0.001, pontas: 'cupula', variacao: 0.09, ondula: 0.03, semente: 21 + i });
         g.add(m);
         pivo.add(g);
         return m;
@@ -124,7 +124,7 @@ export function demoDeFixacao(p) {
       const fracao = (s, [s0, s1]) => limita((s - s0) / (s1 - s0));
 
       // ---- ferramentas
-      const arma = pistola(p.produto), trapo = pano('#f2efe4', 0.022), trapo2 = pano('#eef3f6', 0.012);
+      const arma = pistola(p.produto), trapo = pano('#d9a021', 0.022), trapo2 = pano('#2f6fb3', 0.012);   // flanela amarela (limpeza) e pano azul (álcool)
       arma.name = 'Pistola'; trapo.name = 'Pano'; trapo2.name = 'PanoAlcool';
       raiz.add(arma, trapo, trapo2);
       // Pistola com pose fixa: eixo (do bico para o cabo) a 45° da normal do verso, inclinado para

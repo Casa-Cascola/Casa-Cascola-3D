@@ -170,6 +170,7 @@ export async function abrirDemo(id, { t = 0, pausado = false, direto = false } =
   // do painel (def.area = 'direita'), melhor para assuntos em pé, como uma junta vertical
   estado.areaDemo = def.area || null;
   cena.aoMudarModo();
+  cena.exposicao(def.luz?.exposicao);
   cena.voar({ ...tomadaDe(def, 'geral'), exato: true }, 1.4);
 
   try {
@@ -325,6 +326,7 @@ export function fecharDemo(trocando = false) {
     eu.raiz.removeFromParent();
   }
   devolverCamera();
+  cena.exposicao();
   if (painel) painel.hidden = true;
   estado.areaDemo = null;
   if (trocando) return;

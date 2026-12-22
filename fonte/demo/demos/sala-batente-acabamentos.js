@@ -12,18 +12,20 @@ import { demoDeSelante } from './selante.js';
 export default demoDeSelante({
   id: 'sala-batente-acabamentos', produto: 'acabamentos', titulo: 'Batente da porta',
   junta: { de: [3.105, 2.21, -0.30], ate: [2.155, 2.21, -0.30], normal: [0, 0, 1] },
+  visiveis: ['Sala_Porta_Circulacao_Folha', 'Sala_Porta_Circulacao_Macaneta'],
   // fita crepe na parede, 3 mm acima da guarnição
   fita: { superficie: 'n', largura: 0.019, folga: 0.003 },
   cordao: [0.0075, 0.0055], alisado: [0.0062, 0.0062],
-  // Câmera (tomadasDaJunta, selante.js): um plano parado em 3/4, a partir do fim da junta e quase na
-  // altura dela (o teto fica a 52 cm da junta), longe o bastante para a junta inteira (95 cm) e a
-  // ferramenta caberem no quadro
-  vista: { trecho: { n: 1, b: 0.25, t: 0.25, dist: 1.1 } },
+  // Câmera (tomadasDaJunta, selante.js): em 3/4 e quase na altura da junta (o teto fica a 52 cm dela).
+  // De longe (1 m), a junta inteira cabe no quadro ("Por que usar" e cura); nos passos ela fica parada
+  // a 70 cm da junta e só vira a cabeça do começo para o fim, junto com a ferramenta
+  vista: { trecho: { n: 1, b: 0.36, t: 0.25, dist: 1.0, retrato: 1.7 }, cabeca: { dist: 0.70, de: 0.27, ate: 0.70 } },
   tomadas: {
     geral: { camera: [2.30, 1.90, 1.35], alvo: [2.62, 1.95, -0.25], retrato: { camera: [2.3, 1.9, 1.9], alvo: [2.62, 1.95, -0.25] } },
   },
-  // luz de trabalho rasante, da direita e rente à parede: o cordão branco ganha brilho e sombra
-  luz: { pos: [3.55, 2.42, -0.17], alvo: [2.62, 2.21, -0.29], forca: 7, angulo: 0.45 },
+  // luz de trabalho da direita e de cima, a 45° da parede: o cordão branco ganha brilho e sombra.
+  // Exposição um pouco menor (parede e guarnição claras): o cordão aparece contra elas
+  luz: { pos: [3.62, 2.62, 0.42], alvo: [2.62, 2.21, -0.29], forca: 4, angulo: 0.75, exposicao: 0.84 },
   textos: {
     porque: [
       ['A junta entre a guarnição da porta e a parede recebe um cordão de Acabamentos: fecha a fresta e deixa o acabamento perfeito.'],

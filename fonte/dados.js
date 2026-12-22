@@ -45,7 +45,7 @@ export const PRODUTOS = [
     chamada: 'Força de colagem que acompanha a madeira.',
     indicacao: 'Montagem e laminação de madeira, laminados plásticos, papel e materiais porosos.',
     diferenciais: ['Alta durabilidade', 'Alta força de colagem', 'Transparente, não empelota', 'Não solta com a movimentação da madeira'],
-    comodos: ['escritorio', 'cozinha'], problema: 'Mesa, cadeira e estante de madeira soltando',
+    comodos: ['escritorio'], problema: 'Mesa, cadeira e estante de madeira soltando',
   },
   {
     id: 'nao-mais-pregos', categoria: 'montagem', imagem: 'nao-mais-pregos',
@@ -85,7 +85,8 @@ export const PRODUTOS = [
     chamada: 'Junta limpa, sem mofo, por anos.',
     indicacao: 'Veda box, cubas, bacias sanitárias, pias e bancadas em materiais não porosos. Branco.',
     diferenciais: ['Não encolhe, trinca ou amarela', 'Resiste ao mofo e à limpeza diária', 'Resistente à água', '10 anos de garantia', '100% silicone'],
-    comodos: ['banheiro', 'cozinha'], problema: 'Vaso, box e cuba com mofo e infiltração',
+    // a cuba da cozinha ficou pendente (tampo de granito; ver 'cozinha-cuba' em OBJETOS)
+    comodos: ['banheiro'], problema: 'Vaso, box e cuba com mofo e infiltração',
   },
   {
     id: 'acabamentos', categoria: 'selantes', imagem: 'acabamentos',
@@ -176,42 +177,45 @@ export const PRODUTOS = [
 //   pendente motivo pelo qual a aplicação ainda não pode aparecer no site (ex.: contradiz a ficha
 //            técnica). Objetos com este campo ficam guardados aqui, mas o menu não mostra.
 export const OBJETOS = [
-  { id: 'cozinha-paneleiro', produto: 'contato-tradicional', comodo: 'cozinha', nome: 'Paneleiro laminado', imagem: 'teste' },
+  { id: 'cozinha-aparador', produto: 'contato-tradicional', comodo: 'cozinha', nome: 'Tampo do aparador', imagem: 'aparador', demo: 'cozinha-aparador' },
   { id: 'banheiro-fita-borda', produto: 'contato-extraforte', comodo: 'banheiro', nome: 'Fita de borda da porta do gabinete', imagem: 'fita-borda', demo: 'banheiro-fita-borda' },
-  { id: 'quarto-sapato', produto: 'contato-extraforte', comodo: 'quarto', nome: 'Sola do tênis', imagem: 'teste' },
-  { id: 'quarto-criado', produto: 'cola-madeira', comodo: 'quarto', nome: 'Gaveta do criado-mudo', imagem: 'teste' },
-  { id: 'quarto-guarda-roupa', produto: 'cola-madeira', comodo: 'quarto', nome: 'Porta do guarda-roupa', imagem: 'teste' },
+  { id: 'quarto-sapato', produto: 'contato-extraforte', comodo: 'quarto', nome: 'Sola do tênis', imagem: 'tenis' },
+  { id: 'quarto-criado', produto: 'cola-madeira', comodo: 'quarto', nome: 'Gaveta do criado-mudo', imagem: 'criado-mudo' },
+  { id: 'quarto-guarda-roupa', produto: 'cola-madeira', comodo: 'quarto', nome: 'Porta do guarda-roupa', imagem: 'guarda-roupa' },
   { id: 'banheiro-gabinete', produto: 'cola-madeira', comodo: 'banheiro', nome: 'Frente da gaveta do gabinete', imagem: 'gabinete', demo: 'banheiro-gabinete' },
-  { id: 'cozinha-gaveta', produto: 'cola-madeira', comodo: 'cozinha', nome: 'Gaveta de MDF', imagem: 'teste' },
-  { id: 'escritorio-estante', produto: 'pva-extraforte', comodo: 'escritorio', nome: 'Prateleira da estante', imagem: 'teste' },
-  { id: 'cozinha-mesa', produto: 'pva-extraforte', comodo: 'cozinha', nome: 'Pé da mesa', imagem: 'teste' },
-  { id: 'cozinha-cadeira', produto: 'pva-extraforte', comodo: 'cozinha', nome: 'Pé da cadeira', imagem: 'teste' },
+  { id: 'cozinha-gaveta', produto: 'cola-madeira', comodo: 'cozinha', nome: 'Frente da gaveta', imagem: 'gaveta-cozinha', demo: 'cozinha-gaveta' },
+  { id: 'escritorio-estante', produto: 'pva-extraforte', comodo: 'escritorio', nome: 'Prateleira da estante', imagem: 'estante' },
+  { id: 'jantar-mesa', produto: 'pva-extraforte', comodo: 'jantar', nome: 'Pé da mesa', imagem: 'teste',
+    pendente: 'A mesa fica na sala de jantar, que ainda não é um cômodo do site.' },
+  { id: 'jantar-cadeira', produto: 'pva-extraforte', comodo: 'jantar', nome: 'Pé da cadeira', imagem: 'teste',
+    pendente: 'A cadeira fica na sala de jantar, que ainda não é um cômodo do site.' },
   { id: 'sala-rodape-solto', produto: 'nao-mais-pregos', comodo: 'sala', nome: 'Rodapé', imagem: 'rodape', demo: 'sala-rodape' },
   { id: 'sala-ripado', produto: 'nao-mais-pregos', comodo: 'sala', nome: 'Painel ripado', imagem: 'ripado', demo: 'sala-ripado' },
   { id: 'sala-guarnicao', produto: 'nao-mais-pregos', comodo: 'sala', nome: 'Guarnição da porta', imagem: 'guarnicao', demo: 'sala-guarnicao' },
   { id: 'banheiro-porta-toalha', produto: 'pl600', comodo: 'banheiro', nome: 'Porta-toalha', imagem: 'porta-toalha', demo: 'banheiro-porta-toalha' },
   { id: 'banheiro-saboneteira', produto: 'pl600', comodo: 'banheiro', nome: 'Saboneteira', imagem: 'saboneteira', demo: 'banheiro-saboneteira' },
-  { id: 'fachada-pedra', produto: 'pl600', comodo: 'jardim', nome: 'Pedra do revestimento', imagem: 'teste' },
+  { id: 'fachada-pedra', produto: 'pl600', comodo: 'jardim', nome: 'Pedra do revestimento', imagem: 'pedra' },
   { id: 'banheiro-espelho', produto: 'pl700', comodo: 'banheiro', nome: 'Espelho', imagem: 'espelho', demo: 'banheiro-espelho' },
   // { id: 'banheiro-bancada', produto: 'pl700', comodo: 'banheiro', nome: 'Bancada de mármore', imagem: 'bancada', demo: 'banheiro-bancada' },   // fora por enquanto (ver demo/demos.js)
-  { id: 'lavanderia-tanque', produto: 'silicone-uso-geral', comodo: 'lavanderia', nome: 'Tanque', imagem: 'teste' },
-  { id: 'fachada-janela', produto: 'silicone-uso-geral', comodo: 'jardim', nome: 'Janela da sala', imagem: 'teste' },
+  { id: 'lavanderia-tanque', produto: 'silicone-uso-geral', comodo: 'lavanderia', nome: 'Tanque', imagem: 'tanque' },
+  { id: 'fachada-janela', produto: 'silicone-uso-geral', comodo: 'jardim', nome: 'Janela da sala', imagem: 'janela' },
   { id: 'banheiro-vaso', produto: 'silicone-banheiro-cozinha', comodo: 'banheiro', nome: 'Vaso sanitário', imagem: 'vaso', demo: 'banheiro-vaso' },
   { id: 'banheiro-box', produto: 'silicone-banheiro-cozinha', comodo: 'banheiro', nome: 'Box', imagem: 'box', demo: 'banheiro-box' },
-  { id: 'cozinha-cuba', produto: 'silicone-banheiro-cozinha', comodo: 'cozinha', nome: 'Cuba da cozinha', imagem: 'teste' },
+  { id: 'cozinha-cuba', produto: 'silicone-banheiro-cozinha', comodo: 'cozinha', nome: 'Cuba da cozinha', imagem: 'teste',
+    pendente: 'A ficha do Silicone Banheiro e Cozinha (item 3) não indica o produto para pedras naturais, e o tampo da cozinha é de granito. Confirmar com o técnico de aplicação.' },
   { id: 'sala-rodape-cordao', produto: 'acabamentos', comodo: 'sala', nome: 'Rodapé', imagem: 'rodape-cordao', demo: 'sala-rodape-cordao' },
   { id: 'sala-batente-acabamentos', produto: 'acabamentos', comodo: 'sala', nome: 'Batente da porta', imagem: 'batente-acabamentos', demo: 'sala-batente-acabamentos' },
-  { id: 'quarto-trinca', produto: 'acabamentos', comodo: 'quarto', nome: 'Trinca na parede', imagem: 'teste' },
-  { id: 'calcada-junta', produto: 'pu40', comodo: 'jardim', nome: 'Junta da calçada', imagem: 'teste' },
-  { id: 'telhado-calha', produto: 'pu-veda-calha', comodo: 'telhado', nome: 'Emenda da calha', imagem: 'teste' },
+  { id: 'quarto-trinca', produto: 'acabamentos', comodo: 'quarto', nome: 'Trinca na parede', imagem: 'trinca' },
+  { id: 'calcada-junta', produto: 'pu40', comodo: 'jardim', nome: 'Junta da calçada', imagem: 'calcada' },
+  { id: 'telhado-calha', produto: 'pu-veda-calha', comodo: 'telhado', nome: 'Emenda da calha', imagem: 'calha' },
   { id: 'sala-batente-portas', produto: 'portas-janelas', comodo: 'sala', nome: 'Batente da porta', imagem: 'batente-portas', demo: 'sala-batente-portas' },
   { id: 'fachada-porta', produto: 'portas-janelas', comodo: 'jardim', nome: 'Batente da porta de entrada', imagem: 'teste',
     pendente: 'A ficha técnica do Portas & Janelas indica uso interno; este ponto fica na área externa. Confirmar com o técnico.' },
-  { id: 'varanda-guarda-corpo', produto: 'silicone-construcao', comodo: 'varanda', nome: 'Guarda-corpo da varanda', imagem: 'teste' },
-  { id: 'garagem-alcapao', produto: 'massa-calafetar', comodo: 'garagem', nome: 'Alçapão', imagem: 'teste' },
-  { id: 'quarto-banco', produto: 'cascorez-universal', comodo: 'quarto', nome: 'Banco ripado', imagem: 'teste' },
+  { id: 'varanda-guarda-corpo', produto: 'silicone-construcao', comodo: 'varanda', nome: 'Guarda-corpo da varanda', imagem: 'guarda-corpo' },
+  { id: 'garagem-alcapao', produto: 'massa-calafetar', comodo: 'garagem', nome: 'Alçapão', imagem: 'alcapao' },
+  { id: 'quarto-banco', produto: 'cascorez-universal', comodo: 'quarto', nome: 'Banco ripado', imagem: 'banco' },
   { id: 'sala-quadro', produto: 'cascorez-artesanato', comodo: 'sala', nome: 'Quadro de quebra-cabeça', imagem: 'quadro', demo: 'sala-quadro' },
-  { id: 'garagem-ferramentas', produto: 'reducola', comodo: 'garagem', nome: 'Pincel e espátula sujos de cola', imagem: 'teste' },
+  { id: 'garagem-ferramentas', produto: 'reducola', comodo: 'garagem', nome: 'Pincel e espátula sujos de cola', imagem: 'ferramentas' },
 ];
 
 // Posições em metros, no sistema do Casa.glb (Y para cima, rua em +Z).
@@ -229,4 +233,19 @@ export const COMODOS = [
   { id: 'telhado', nome: 'Telhado', pino: [5.8, 6.1, 4.6], normal: [0.7, 0, 0.7], camera: [16.5, 10.5, 17], alvo: [3.6, 5.6, 2.4] },
 ];
 
-export const VISAO_GERAL = { camera: [20.5, 9.2, 29.5], alvo: [1.4, 2.3, 2.2] };
+// `geral`: a casa inteira na tela (a distância da câmera se ajusta à área livre, em cena.js).
+export const VISAO_GERAL = { camera: [20.5, 9.2, 29.5], alvo: [1.4, 2.3, 2.2], geral: true };
+
+// A palmeira do canteiro, em metros: centro do tronco e raio da copa. Quando a câmera dá a volta na casa para
+// mostrar a gota de um cômodo, ela evita os ângulos em que a copa fica na frente da gota (main.js)
+export const PALMEIRA = { x: -9.0, z: 7.5, raio: 3.2 };
+
+// Contorno do prédio, em metros: cantos das paredes e do beiral, as duas pontas da cumeeira e os
+// cantos da garagem. A cena usa estes pontos para calcular a distância da câmera em que a casa
+// inteira cabe na área livre da tela, no celular e no tablet em pé (cena.js, casaNaArea).
+export const CONTORNO_DA_CASA = [
+  [-5.7, 0, -4.7], [-5.7, 0, 6.0], [5.6, 0, -4.7], [5.6, 0, 6.0],
+  [-5.7, 6.0, -4.7], [-5.7, 6.0, 6.0], [5.6, 6.0, -4.7], [5.6, 6.0, 6.0],
+  [0, 8.65, -4.75], [0, 8.65, 4.75],
+  [10.3, 0, -3.1], [10.3, 0, 4.3], [10.3, 3.8, -3.1], [10.3, 3.8, 4.3],
+];

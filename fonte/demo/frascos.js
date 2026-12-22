@@ -34,6 +34,10 @@ export function frascoPVA(nome) {
   copia.rotation.z = Math.PI;
   copia.position.y = yPonta;
   copia.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  // frasco de 500 g: a tampa abre na dobradiça (cascola_abrir_rad, dos extras do modelo, dá o sentido) até deitar
+  // ao lado do gargalo, a 180°. Meio aberta, ela passaria 35 mm à frente do bico e entraria na peça que recebe a cola
+  const abrir = original.userData.cascola_abrir_rad;
+  if (abrir) { const tampa = copia.getObjectByName('Frasco_' + nome + '_Tampa'); if (tampa) tampa.rotation.x += Math.sign(abrir) * Math.PI; }
   const g = new THREE.Group();
   g.name = 'Frasco';
   g.add(copia);

@@ -88,14 +88,14 @@ export default {
       // a bancada termina FOLGA acima da posição do modelo (a camada de adesivo nas laterais)
       const c = new Caminho([[x0, TOPO + FOLGA + 0.0002, PAREDE + 0.0004], [x1, TOPO + FOLGA + 0.0002, PAREDE + 0.0004]], { normal: [0, 1, 0] });
       const fresco = criarCordao(c, deslocar(perfilRedondo(0.0088, 0.0062), 0.0034), pl.mat, { pontas: 'cupula', variacao: 0.05, ondula: 0.05, semente: 51 + i });
-      const alisado = criarCordao(c, perfilCantoAlto(0.0072, 0.0068), pl.mat, { pontas: 'cupula' });
+      const alisado = criarCordao(c, perfilCantoAlto(0.0072, 0.0068), pl.mat, { pontas: 'corte' });
       const faixa = faixaDaJunta(c, { lado: 0.026, alto: 0.02 });
       raiz.add(fresco, alisado, faixa);
       return { c, fresco, alisado, faixa };
     });
 
     // ---- ferramentas
-    const arma = pistola('pl700'), trapo = pano('#f2efe4', 0.02);
+    const arma = pistola('pl700'), trapo = pano('#d9a021', 0.02);
     const alisa = espatulaAcabamento();
     arma.name = 'Pistola'; trapo.name = 'Pano'; alisa.name = 'Alisa';
     raiz.add(arma, trapo, alisa);

@@ -13,9 +13,8 @@
 // fica virado para a sala. Depois da aplicação ela gira de volta e é pressionada na parede.
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilRedondo, perfilFita } from '../cordao.js';
-import { pistola, pano, seguirCaminho, nivel, materialFita, pontaPuxada, orientar } from '../pecas.js';
+import { pistola, pano, seguirCaminho, nivel, materialFita, pontaPuxada, orientar, pecaDasDemos } from '../pecas.js';
 import { reto, limita } from '../motor.js';
-import { relevo } from '../materia.js';
 
 const ZP = -0.30;                         // face da parede
 const C = [2.63, 2.175, ZP];              // meio do verso da guarnição (o pivô da peça)
@@ -26,7 +25,7 @@ const TORTA = 0.008;                      // a peça volta torta (rad, em volta 
 const ERGUE = 0.0045;                     // e 4,5 mm mais alta: torta, a ponta baixa desce 3,8 mm
 // pontos de adesivo no verso, a cada 16 cm (x no verso da peça, origem no meio)
 const PONTOS = [-0.40, -0.24, -0.08, 0.08, 0.24, 0.40];
-const LARG = 0.009, ALT = 0.007;          // ponto como sai do bico
+const LARG = 0.012, ALT = 0.0075;          // ponto como sai do bico
 // tiras de fita crepe (x no mundo): da parede, por cima da guarnição, até a frente dela
 const TIRAS = [2.36, 2.90], LARG_FITA = 0.025, FITA_TOPO = 2.32, FITA_BAIXO = 2.165;
 
@@ -41,7 +40,7 @@ export default {
     // fora da parede, a faixa da parede atrás dela (por baixo da peça) e o verso virado para a sala:
     // da etapa "Por que usar" até a peça voltar para a parede a câmera não se mexe. No celular em pé
     // (retrato) ela fica mais longe, para a peça inteira caber no quadro.
-    longe: { camera: [2.45, 1.75, 1.25], alvo: [2.62, 2.15, -0.12], retrato: { camera: [2.365, 1.55, 1.935], alvo: [2.62, 2.15, -0.12] } },
+    longe: { camera: [2.45, 1.75, 1.25], alvo: [2.62, 2.17, -0.12], retrato: { camera: [2.365, 1.55, 1.935], alvo: [2.62, 2.15, -0.12] } },
     nivel: { camera: [2.48, 2.38, 0.55], alvo: [2.66, 2.22, -0.22] },
     // as duas fitas (x = 2,36 e 2,90), de cima e da frente, com a peça inteira: no celular em pé a câmera
     // fica mais longe
@@ -50,7 +49,7 @@ export default {
   // a imagem vai para a coluna à direita do painel do Zeca: ela tem a altura toda da tela, e a pistola,
   // que chega de cima, cabe inteira no quadro junto com a peça
   area: 'direita',
-  luz: { pos: [2.30, 2.60, 0.60], alvo: [2.63, 2.18, -0.29], forca: 6 },
+  luz: { pos: [2.30, 2.60, 0.60], alvo: [2.63, 2.18, -0.29], forca: 3, angulo: 0.9, exposicao: 0.82 },
 
   montar(ctx) {
     const { r, raiz } = ctx;
@@ -60,6 +59,7 @@ export default {
     // ---- a peça num pivô no meio do verso. Posições: na parede, fora (afastada e mais alta, girada
     // 180° em volta de X, com o verso para a sala) e, no fim, colada (afastada FOLGA pelo adesivo)
     ctx.semAssar('Sala_Porta_Circulacao_Guarnicao_Topo_Dentro');
+    ctx.pega('Sala_Porta_Circulacao_Folha'); ctx.pega('Sala_Porta_Circulacao_Macaneta');   // a folha aberta aparece no quadro: marcada, ela não fica transparente
     const pivo = ctx.pivo(['Sala_Porta_Circulacao_Guarnicao_Topo_Dentro'], C);
     const fora = [CX, CY + SOBE, CZ + AFASTA], colada = [CX, CY, CZ + FOLGA];
     r.objeto('peca', pivo, { pos: C, rot: [0, 0, 0] });
@@ -69,12 +69,8 @@ export default {
     const naParedeEm = (x, y, sobe = 0) => [CX + x, CY + y, ZP + sobe];
 
     // ---- verso: MDF cru (só a frente e as bordas têm a laca). Filho do pivô, colado no verso
-    const gVerso = new THREE.PlaneGeometry(MEIO * 2 - 0.002, ALTO * 2 - 0.002), uvV = gVerso.attributes.uv;
-    for (let i = 0; i < uvV.count; i++) uvV.setXY(i, uvV.getX(i) * MEIO * 2 / 0.05, uvV.getY(i) * ALTO * 2 / 0.05);
-    const grao = relevo('grao').clone(); grao.needsUpdate = true;
-    const verso = new THREE.Mesh(gVerso, new THREE.MeshStandardMaterial({ color: '#a8835a', roughness: 0.95, normalMap: grao, normalScale: new THREE.Vector2(0.5, 0.5) }));
-    verso.rotation.y = Math.PI; verso.position.set(0, 0, -0.0002); verso.receiveShadow = true;
-    verso.name = 'VersoMDF';                               // película da textura, colada no verso da peça
+    const verso = pecaDasDemos('Verso_Guarnicao');                  // placa fina do Blender, rente ao verso (olha para -z)
+    verso.name = 'VersoMDF';
     pivo.add(verso);
 
     // ---- destaque laranja na frente da guarnição (etapa "Por que usar")
@@ -114,7 +110,7 @@ export default {
     const fracao = (s, [s0, s1]) => limita((s - s0) / (s1 - s0));
 
     // ---- ferramentas
-    const arma = pistola('nao-mais-pregos'), trapo = pano('#e8b630', 0.028), trapoParede = pano('#e8b630', 0.028);   // flanela amarela: aparece contra a parede branca
+    const arma = pistola('nao-mais-pregos'), trapo = pano('#d9a021', 0.028), trapoParede = pano('#d9a021', 0.028);   // flanela amarela: aparece contra a parede branca
     arma.name = 'Pistola'; trapo.name = 'Pano'; trapoParede.name = 'PanoParede';
     raiz.add(arma, trapo, trapoParede);
     // Pistola com pose fixa: eixo a 30° da normal do verso (+z), inclinado para cima; o cabo fica para

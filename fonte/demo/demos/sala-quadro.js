@@ -20,11 +20,10 @@
 // centrado em x = 1,40, y = 1,55.
 import * as THREE from 'three';
 import { Caminho, criarCordao, criarCamada, perfilRedondo } from '../cordao.js';
-import { embalagem, pincelCascola, pano, seguirCaminho, girar } from '../pecas.js';
+import { embalagem, pincelCascola, pano, pecaDasDemos, seguirCaminho, girar } from '../pecas.js';
 import { pincelar } from '../pinceladas.js';
 import { reto, limita } from '../motor.js';
 import { frascoPVA } from '../frascos.js';
-import { relevo } from '../materia.js';
 
 // ---------------------------------------------------------------- textura da cola pincelada
 // Altura da camada de cola (0 a 1) num quadrado a x b: a vai de uma borda lateral à outra (10 faixas
@@ -107,7 +106,6 @@ const BURACO = [0.0125, 0, -0.0875];         // centro da casa no quebra-cabeça
 const GIRO_PECA = 0.37;
 const FAIXAS = 10, LF = (2 * MX) / FAIXAS;   // faixas do pincel de 1 polegada (3,5 cm), ao longo de x
 const ORDEM = [4, 5, 3, 6, 2, 7, 1, 8, 0, 9];  // do meio para as bordas
-const MOLDURA = { larg: 0.025, alt: 0.022, aba: 0.003 };   // perfil da moldura e quanto ela cobre a borda
 const PAREDE = [1.40, 1.55, -0.30 + 0.0005];  // pivô do quadro pendurado (verso na parede)
 
 export default {
@@ -200,28 +198,11 @@ export default {
     camada.renderOrder = 2;
     mesa.add(camada);
 
-    // ---- moldura: quatro réguas de madeira escura. Cada régua tem a parte de fora (altura toda, do
-    // lado de fora do quebra-cabeça) e a aba, que passa por cima da borda dele (de ESP + 0,3 mm até o
-    // alto da régua): o rebaixo da moldura, onde o quebra-cabeça se encaixa.
-    const madeira = new THREE.MeshStandardMaterial({ color: '#3d2b1f', roughness: 0.45, normalMap: relevo('grao'), normalScale: new THREE.Vector2(0.25, 0.25) });
-    const moldura = new THREE.Group();
+    // ---- moldura de madeira escura (Moldura, do Blender): cantos em meia-esquadria e um rebaixo por
+    // baixo, em que o quebra-cabeça se encaixa; a aba cobre 3 mm da borda dele. O lado curto do modelo já
+    // está em x (o alto da figura) e o comprido em z.
+    const moldura = pecaDasDemos('Moldura');
     moldura.name = 'Moldura';
-    const { larg, alt, aba } = MOLDURA;
-    const ix = MX - aba, iz = MZ - aba;                                // abertura da moldura
-    const fora = larg - aba, yAba = ESP + 0.0003, altAba = alt - yAba;
-    const regua = (sx, sy, sz, px, py, pz) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), madeira);
-      m.position.set(px, py, pz); m.castShadow = m.receiveShadow = true;
-      moldura.add(m);
-    };
-    for (const s of [1, -1]) {
-      // réguas ao longo de x (lados z = ±): parte de fora e aba
-      regua(2 * (ix + larg), alt, fora, 0, alt / 2, s * (MZ + fora / 2));
-      regua(2 * (ix + larg), altAba, aba, 0, yAba + altAba / 2, s * (MZ - aba / 2));
-      // réguas ao longo de z (lados x = ±), entre as outras duas
-      regua(fora, alt, 2 * iz, s * (MX + fora / 2), alt / 2, 0);
-      regua(aba, altAba, 2 * iz, s * (MX - aba / 2), yAba + altAba / 2, 0);
-    }
     quadro.add(moldura);
 
     // ---- ferramentas
@@ -234,7 +215,7 @@ export default {
       garrafa.rotation.z = Math.PI; garrafa.position.y = 0.17; frasco.add(garrafa);
       frasco.userData.apertar = (k) => garrafa.scale.set(1 + 0.05 * k, 1, 1 - 0.1 * k);
     }
-    const trincha = pincelCascola(), trapo = pano('#e8b630', 0.025);   // pano: flanela amarela (aparece contra a figura clara)   // o pincel de 1 polegada do pincel.blend
+    const trincha = pincelCascola(), trapo = pano('#d9a021', 0.025);   // pano: flanela amarela (aparece contra a figura clara)   // o pincel de 1 polegada do pincel.blend
     frasco.name = 'Frasco'; trincha.name = 'Pincel'; trapo.name = 'Pano';
     raiz.add(frasco, trincha, trapo);
     const EM_PE_FRASCO = girar([0, -1, 0], [-1, 0, -0.35]);          // de bico para cima, rótulo para a sala
@@ -250,7 +231,7 @@ export default {
     // pano: três passadas em zigue-zague sobre a figura
     const zigue = [MZ - 0.04, 0, -MZ + 0.04].flatMap((z, i) => (i % 2 ? [[-MX + 0.04, z], [MX - 0.04, z]] : [[MX - 0.04, z], [-MX + 0.04, z]]));
     seguirCaminho(r, 'pano', trapo, new Caminho(zigue.map(([x, z]) => mundo(x, ESP + 0.0005, z)), { normal: [0, 1, 0] }), {
-      inclina: 0, repouso: { desloca: [0.35, 0.25, 0.25] }, saida: { desloca: [0.35, 0.25, 0.2] },
+      inclina: 0, repouso: { desloca: [-0.15, 0.25, 0.25] }, saida: { desloca: [-0.35, 0.25, 0.15] },   // pelo lado da sala: do outro está a parede
     });
     r.inicio('pano.vis', 0);
     for (const [k, v] of Object.entries({ agita: 0, aperta: 0, fS: 0, cura: 0, moldura: 0 })) r.inicio(k, v);

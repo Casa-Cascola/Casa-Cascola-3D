@@ -35,7 +35,7 @@ export default demoDeFixacao({
     verso: { camera: [3.76, 4.84, -2.60], alvo: [3.36, 4.76, -2.16], retrato: { camera: [3.42, 4.66, -3.30], alvo: [3.42, 4.70, -2.14] } },
     versoE: { camera: [2.96, 4.84, -2.58], alvo: [3.44, 4.76, -2.16], retrato: { camera: [3.38, 4.66, -3.30], alvo: [3.38, 4.70, -2.14] } },
   },
-  luz: { pos: [3.05, 5.45, -2.65], alvo: [3.40, 4.65, -1.95], forca: 6 },
+  luz: { pos: [3.05, 5.45, -2.65], alvo: [3.40, 4.65, -1.95], forca: 3, exposicao: 0.84 },
   textos: {
     porque: [
       ['O porta-toalha é fixado direto no revestimento, sem furar, parafusar ou pregar.'],

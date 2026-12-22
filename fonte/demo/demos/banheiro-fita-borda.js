@@ -15,9 +15,10 @@
 // de frente para quem olha). O que fica preso na porta (cola na borda, destaque) é criado nas
 // medidas da porta fechada e posto dentro do pivô dela; as ferramentas andam nas medidas abertas.
 import * as THREE from 'three';
-import { Caminho, criarCordao, perfilFita, perfilRedondo } from '../cordao.js';
-import { bisnagaExtraforte, pincelCascola, fundoNaDirecao, rolete, RAIO_ROLETE, lixa, LIXA, pano, estilete, girar, orientar } from '../pecas.js';
-import { pincelar, vaiEVem, tomadaDoContato } from '../pinceladas.js';
+import { Caminho, criarCordao, perfilGota } from '../cordao.js';
+import { peliculaDeCola, colaNaFrenteDoPincel } from '../camada-cola.js';
+import { bisnagaExtraforte, pincelCascola, fundoNaDirecao, rolete, RAIO_ROLETE, lixa, LIXA, pano, estilete, girar, orientar, pecaDasDemos, malhasDe } from '../pecas.js';
+import { pincelar, vaiEVem } from '../pinceladas.js';
 import { reto, mistura, limita } from '../motor.js';
 
 // Eixo da dobradiça: vertical, no canto da frente e da direita da porta. A porta abre para fora e o
@@ -43,26 +44,23 @@ const yM = (Y0 + Y1) / 2, MEIA = 0.06, yS = Y0 + 0.006, yE = Y1 - 0.006;
 const SOBRA_PONTA = 0.010, SOBRA_LADO = 0.002;
 const Y_TOPO = 3.978, Y_BASE = 3.532, X_FORA = 3.528, X_DENTRO = 3.510, Z_FITA = -2.877, Z_PONTA = Z_FITA + 0.0015;
 const TAPETE = 3.165;                                    // topo do tapete embaixo da porta aberta
+const OLHO = [3.575, 3.850, -2.372];                     // de frente para a borda, a 52 cm: os 44 cm dela cabem no quadro
 
 export default {
   id: 'banheiro-fita-borda', produto: 'contato-extraforte', comodo: 'banheiro',
   titulo: 'Fita de borda da porta',
-  // Câmeras dentro do vão livre do banheiro e na frente do vaso (z < -2,374, acima do assento);
-  // alvos no ar, na frente da borda (com a porta aberta a borda fica em z = -2,878 e a fita, ao
-  // lado dela, em x = 3,589). `borda` e `fita` ficam de frente para a borda, a uns 45 cm, na
-  // altura do meio dela, um pouco pela direita (aparece a face de fora da porta, de lado). As
-  // variantes Cima e Baixo acompanham o pincel quando ele sobe e desce (tomadas em linha reta).
+  area: 'direita',                                       // a borda (de pé) usa a altura toda da tela, ao lado do painel
+  // Câmeras dentro do vão livre do banheiro e na frente do vaso (acima do assento); alvos no ar, na
+  // frente da borda (com a porta aberta a borda fica em z = -2,878 e a fita, ao lado dela, em
+  // x = 3,589). Na colagem a câmera fica parada em OLHO, com a borda inteira no quadro: de `borda` para
+  // `fita` ela só vira a cabeça.
   tomadas: {
     geral: { camera: [3.02, 4.26, -2.30], alvo: [3.30, 3.76, -3.12] },
     aberta: { camera: [3.20, 4.05, -2.36], alvo: [3.50, 3.76, -2.92] },
-    borda: { camera: [3.56, 3.84, -2.50], alvo: [3.525, 3.78, -2.86] },
-    bordaCima: { camera: [3.56, 3.95, -2.52], alvo: [3.525, 3.88, -2.86] },
-    bordaBaixo: { camera: [3.56, 3.73, -2.52], alvo: [3.525, 3.67, -2.86] },
-    fita: { camera: [3.62, 3.84, -2.50], alvo: [3.585, 3.78, -2.84] },
-    fitaCima: { camera: [3.62, 3.95, -2.52], alvo: [3.585, 3.88, -2.84] },
+    borda: { camera: OLHO, alvo: [3.525, 3.765, -2.86], retrato: { camera: [3.585, 3.87, -2.26], alvo: [3.525, 3.755, -2.86] } },
+    fita: { camera: OLHO, alvo: [3.575, 3.765, -2.84], retrato: { camera: [3.585, 3.87, -2.26], alvo: [3.575, 3.755, -2.84] } },
     // a ponta de cima da fita nova, com a sobra (a fita está ao lado da borda, virada para a câmera)
     sobra: { camera: [3.64, 4.04, -2.60], alvo: [3.589, 3.955, -2.85] },
-    fitaBaixo: { camera: [3.62, 3.73, -2.52], alvo: [3.585, 3.67, -2.84] },
     // corte das sobras: as pontas (de cima e de baixo, olhando para o canto da porta) e os lados (de
     // fora e de dentro), com variantes Cima e Baixo que acompanham a lâmina descendo
     cortaCima: { camera: [3.62, 4.13, -2.66], alvo: [3.52, 4.005, -2.88] },
@@ -73,7 +71,7 @@ export default {
     dentroBaixo: { camera: [3.34, 3.66, -2.66], alvo: [3.51, 3.58, -2.89] },
     tapete: { camera: [3.30, 3.62, -2.40], alvo: [3.52, 3.20, -2.86] },
   },
-  luz: { pos: [3.15, 4.8, -2.35], alvo: [3.54, 3.75, -2.9], forca: 6 },
+  luz: { pos: [3.15, 4.8, -2.35], alvo: [3.54, 3.75, -2.9], forca: 2.6, angulo: 0.8, exposicao: 0.88 },
 
   montar(ctx) {
     const { r, raiz } = ctx;
@@ -96,15 +94,9 @@ export default {
     // laranja (emissivo) enquanto a legenda fala da sobra, sem mudar a fita nem a porta
     const matFita = fita.material.clone();
     matFita.emissive = new THREE.Color('#f47216'); matFita.emissiveIntensity = 0;
-    // caixa com as coordenadas de textura proporcionais às medidas de cada face (1 = 25 cm)
-    const caixaUV = (w, h, d) => {
-      const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
-      const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];   // (u, v) de +X, -X, +Y, -Y, +Z, -Z
-      for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * faces[f][0] / 0.25, uv.getY(i) * faces[f][1] / 0.25); }
-      return geo;
-    };
     const SOBRAS = {
-      // nome: [medidas da malha (x, y, z), linha onde encosta na fita, eixo em que cresce]
+      // nome: [medidas da tira (x, y, z), linha onde encosta na fita, eixo em que cresce]. A malha de cada
+      // tira vem do Blender (FitaBorda_<nome>, centrada na origem, com estas medidas)
       pontaCima: [[ESP, SOBRA_PONTA, 2 * (MEIA_L + SOBRA_LADO)], [0, MEIO_C, 0], 'y', 1],
       pontaBaixo: [[ESP, SOBRA_PONTA, 2 * (MEIA_L + SOBRA_LADO)], [0, -MEIO_C, 0], 'y', -1],
       ladoFora: [[ESP, 2 * MEIO_C, SOBRA_LADO], [0, 0, MEIA_L], 'z', 1],
@@ -114,7 +106,7 @@ export default {
     for (const [nome, [med, ancora, eixoC, sinal]] of Object.entries(SOBRAS)) {
       const g = new THREE.Group(); g.name = 'Sobra_' + nome; g.position.set(...ancora);
       g.userData.cortavel = true;                       // a lâmina do estilete passa por ela de propósito (o corte)
-      const m = new THREE.Mesh(caixaUV(...med), matFita); m.name = 'Sobra_' + nome;
+      const m = malhasDe(pecaDasDemos('FitaBorda_' + nome))[0]; m.material = matFita; m.name = 'Sobra_' + nome;
       m.position[eixoC] = (sinal * med[eixoC === 'y' ? 1 : 2]) / 2;
       m.castShadow = true; m.receiveShadow = true;
       g.add(m); g.userData.eixo = eixoC; g.visible = false;
@@ -153,27 +145,37 @@ export default {
     destaque.renderOrder = 3; destaque.name = 'Destaque';
     naPorta(destaque);
 
-    // ---- a cola na borda do MDF (presa na porta): uma linha no meio e o filme do pincel
+    // ---- a cola na borda do MDF (presa na porta): um fio no meio e a película que o pincel espalha
+    // (camada-cola.js), do meio para cima e do meio para baixo
     const cola = ctx.materia('contato-extraforte');
-    const linhaBorda = (a, b, semente) => naPorta(criarCordao(new Caminho([[XE - 0.0006, a, ZM], [XE - 0.0006, b, ZM]], { normal: [-1, 0, 0] }), perfilRedondo(0.0055, 0.003), cola.mat, { passo: 0.002, pontas: 'cupula', variacao: 0.12, ondula: 0.05, semente }));
-    const bordaCima = linhaBorda(yM, yM + MEIA, 4), bordaBaixo = linhaBorda(yM - MEIA, yM, 5);
-    const filmeMdfMat = ctx.materia('contato-extraforte', { sobre: '#a07c55' });
-    const filmeMdf = naPorta(criarCordao(new Caminho([[XE - 0.00025, yS, ZM], [XE - 0.00025, yE, ZM]], { normal: [-1, 0, 0] }), perfilFita(LARG - 0.002, 0.00025), filmeMdfMat.mat, { passo: 0.003, ladrilho: 0.04 }));
+    const FIO = { passo: 0.001, pontas: 'cupula', variacao: 0.1, ondula: 0.015, treme: 0.0005 };   // cola líquida: o fio sai liso
+    const linhaBorda = (a, b, semente) => naPorta(criarCordao(new Caminho([[XE - 0.0003, a, ZM], [XE - 0.0003, b, ZM]], { normal: [-1, 0, 0] }), perfilGota(0.0070, 0.0025), cola.mat, { ...FIO, semente }));
+    const EMENDA = 0.004;                                 // as duas metades do fio se cruzam no meio, sem marca na emenda
+    const bordaCima = linhaBorda(yM - EMENDA, yM + MEIA, 4), bordaBaixo = linhaBorda(yM - MEIA, yM, 5);
+    const ML = LARG / 2 - 0.0007, SOBE_P = yE - yM, DESCE_P = yS - yM;
+    const pelicula = (semente) => peliculaDeCola(-ML, ML, DESCE_P, SOBE_P, [{ x0: -ML, x1: ML, y0: 0, y1: SOBE_P }, { x0: -ML, x1: ML, y0: 0, y1: DESCE_P }],
+      { produto: 'contato-extraforte', ao: 'y', passadas: 1, fio: 'comprido', beira: 0.0012, bolhas: 1.2, cobre: 0.25, semente });
+    // o plano da película olha para +Z: na borda ele gira para -X e no verso da fita, para +X
+    const filmeMdf = pelicula(41), planoMdf = new THREE.Group();
+    planoMdf.position.set(XE - 0.00025, yM, ZM); planoMdf.rotation.y = -Math.PI / 2; planoMdf.add(filmeMdf); naPorta(planoMdf);
     // ---- a cola no verso da fita (presa na fita: o verso é a face +X dela, a que encosta na borda)
     const naFita = (o) => { o.position.set(-FITA[0], -FITA[1], -FITA[2]); fita.add(o); return o; };
     const XV = FITA[0] + 0.0005;                          // verso da fita, nas medidas da porta fechada
     const yMf = FITA[1] + H[1], yP = (y) => y - H[1];      // a fita está dentro da porta: y local = y - H
-    const linhaFita = (a, b, semente) => naFita(criarCordao(new Caminho([[XV + 0.0006, yP(a), FITA[2]], [XV + 0.0006, yP(b), FITA[2]]], { normal: [1, 0, 0] }), perfilRedondo(0.0055, 0.003), cola.mat, { passo: 0.002, pontas: 'cupula', variacao: 0.12, ondula: 0.05, semente }));
-    const fitaCima = linhaFita(yMf, yMf + MEIA, 6), fitaBaixo = linhaFita(yMf - MEIA, yMf, 7);
-    const filmeFitaMat = ctx.materia('contato-extraforte', { sobre: '#d8c3a2' });
-    const filmeFita = naFita(criarCordao(new Caminho([[XV + 0.00025, yP(yS), FITA[2]], [XV + 0.00025, yP(yE), FITA[2]]], { normal: [1, 0, 0] }), perfilFita(LARG - 0.002, 0.00025), filmeFitaMat.mat, { passo: 0.003, ladrilho: 0.04 }));
-    const sM = (yM - yS) / (yE - yS);
+    const linhaFita = (a, b, semente) => naFita(criarCordao(new Caminho([[XV + 0.0003, yP(a), FITA[2]], [XV + 0.0003, yP(b), FITA[2]]], { normal: [1, 0, 0] }), perfilGota(0.0070, 0.0025), cola.mat, { ...FIO, semente }));
+    const fitaCima = linhaFita(yMf - EMENDA, yMf + MEIA, 6), fitaBaixo = linhaFita(yMf - MEIA, yMf, 7);
+    const filmeFita = pelicula(43), planoFita = new THREE.Group(), noVerso = new THREE.Group();
+    planoFita.position.set(XV + 0.00025, yP(yM), FITA[2]); planoFita.rotation.y = Math.PI / 2; planoFita.add(filmeFita);
+    noVerso.add(planoFita); naFita(noVerso);
+    // a cola que o pincel empurra na frente das cerdas
+    const empurrada = colaNaFrenteDoPincel(cola.mat, 0.010, 0.55);
+    raiz.add(empurrada);
 
     // ---- produto e ferramentas
     const bis = new THREE.Group(), tubo = bisnagaExtraforte();
     tubo.rotation.z = Math.PI; tubo.position.y = 0.105; bis.add(tubo);   // bico na origem, corpo para +Y
     // pincel do Blender (pincel.blend) em meia escala: cerdas de 1,7 cm, na largura da borda de 18 mm
-    const trincha = pincelCascola(0.5), rolo = rolete(), folhaLixa = lixa(), trapo = pano('#f2efe4', 0.02);
+    const trincha = pincelCascola(0.5), rolo = rolete(), folhaLixa = lixa(), trapo = pano('#2f6fb3', 0.02);
     bis.name = 'Bisnaga'; trincha.name = 'Pincel'; rolo.name = 'Rolete'; folhaLixa.name = 'Lixa'; trapo.name = 'Pano';
     raiz.add(bis, trincha, rolo, folhaLixa, trapo);
     // a bisnaga espera deitada na ponta direita da bancada (à direita da cuba, longe da torneira)
@@ -218,19 +220,15 @@ export default {
     };
     // o pincel espalha no plano z = zPlano, em x = xPlano: vai e vem do meio para cima e do meio para
     // baixo (cada ida avança 15 cm e cada volta recua 8 cm); entre as metades levanta 1,2 cm e volta
-    // ao meio. A câmera (tomadas `quadro`Cima e `quadro`Baixo) acompanha o contato de cada metade.
+    // ao meio
     const trajeto = vaiEVem(0, 1, 0.15 / (yE - yM), 0.08 / (yE - yM));
-    const pincelada = (xPlano, zPlano, ca, cb, quadro, semente) => {
+    const pincelada = (xPlano, zPlano, ca, cb, semente) => {
       const base = { obj: trincha, normal: [0, 0, 1], extra: [-0.15, 0, 0], lado: [0, 1, 0], trajeto, velocidade: 0.4, inclinaVolta: 0.3, lateral: 0.0004 };
       r.mostra('pincel');
-      const cima = pincelar(r, { ...base, de: [xPlano, yM, zPlano], para: [xPlano, yE, zPlano], cobertura: ca, semente,
+      pincelar(r, { ...base, de: [xPlano, yM, zPlano], para: [xPlano, yE, zPlano], cobertura: ca, semente,
         entrada: { altura: 0.06, dur: 1.2 }, saida: { altura: 0.012, dur: 0.2 } });
-      tomadaDoContato(r, quadro + 'Cima', cima);
-      r.tomada(quadro, 1.0);
-      const baixo = pincelar(r, { ...base, de: [xPlano, yM, zPlano], para: [xPlano, yS, zPlano], cobertura: cb, semente: semente + 1,
+      pincelar(r, { ...base, de: [xPlano, yM, zPlano], para: [xPlano, yS, zPlano], cobertura: cb, semente: semente + 1,
         entrada: { altura: 0.012, dur: 0.5 }, saida: { altura: 0.06, dur: 0.4 } });
-      tomadaDoContato(r, quadro + 'Baixo', baixo);
-      r.tomada(quadro, 1.2);
       r.anima('pincel.rot', SOBE, 0.6).vai('pincel.pos', ESPERA_PINCEL, 0.9).mostra('pincel', false);
     };
 
@@ -250,10 +248,10 @@ export default {
     r.tomada('borda', 1.4).legenda('Aplique a Extraforte nas duas partes. Faça uma linha no meio da borda do MDF.');
     bisnagaLinha(BXM, ZB, 'bisB');
     r.legenda('Com o pincel, espalhe uma demão fina, do meio para as pontas.');
-    pincelada(BXM, ZB, 'mA', 'mB', 'borda', 1);
+    pincelada(BXM, ZB, 'mA', 'mB', 1);
     r.tomada('fita', 1.4).legenda('Faça o mesmo no verso da fita: uma linha no meio e o pincel do meio para as pontas.');
     bisnagaLinha(FXM, FZ, 'bisF');
-    pincelada(FXM, FZ, 'vA', 'vB', 'fita', 3);
+    pincelada(FXM, FZ, 'vA', 'vB', 3);
     r.tomada('aberta', 1.4).legenda('Aguarde 10 minutos para secar: o filme perde o brilho de molhado. É o ponto de colagem.');
     r.cura(0).vai('ponto', 2, 5);
     r.tomada('borda', 1.4).legenda('Junte as partes na posição exata: as duas faces se unem na hora.');
@@ -261,8 +259,7 @@ export default {
     r.legenda('Esfregue com uma ferramenta do centro para as pontas, para tirar o ar de dentro.');
     const naFitaColada = (y) => [BXM, y, ZB + 0.0011];
     r.mostra('rolo').vai('rolo.pos', [BXM, yM, ZB + 0.06], 1.1).vai('rolo.pos', naFitaColada(yM), 0.3).vai('rola', 0, 0.01);
-    r.tomada('bordaCima', 1.4, true).vai('rola', 1, 1.4, reto).tomada('borda', 1.1, true).vai('rola', 0, 1.1, reto);
-    r.tomada('bordaBaixo', 1.4, true).vai('rola', -1, 1.4, reto).tomada('borda', 1.1, true).vai('rola', 0, 1.1, reto).vai('rola', -2, 0.01);
+    r.vai('rola', 1, 1.4, reto).vai('rola', 0, 1.1, reto).vai('rola', -1, 1.4, reto).vai('rola', 0, 1.1, reto).vai('rola', -2, 0.01);
     r.vai('rolo.pos', [BXM, yM, ZB + 0.06], 0.3).vai('rolo.pos', ESPERA_ROLO, 0.9).mostra('rolo', false);
 
     // ---- corte das sobras com o estilete, logo depois de esfregar (antes das 24 horas de secagem)
@@ -339,14 +336,16 @@ export default {
       const linhas = (cima, baixo, filme, bs, a, b) => {
         cima.userData.mostrar(limita(a * (yE - yM) / MEIA), Math.max(0, bs * 2 - 1));
         baixo.userData.mostrar(0, Math.min(limita(bs * 2), 1 - limita(b * (yM - yS) / MEIA)));
-        filme.userData.mostrar(sM * (1 - b), sM + (1 - sM) * a);
+        filme.userData.progresso(0, a); filme.userData.progresso(1, b); filme.userData.estado(v('ponto'));
       };
       const a = v('mA'), b = v('mB'), va = v('vA'), vb = v('vB');
       linhas(bordaCima, bordaBaixo, filmeMdf, v('bisB'), a, b);
       linhas(fitaCima, fitaBaixo, filmeFita, v('bisF'), va, vb);
       // cerdas: a dobra e a abertura vêm de pinceladas.js; aqui só molham de cola
       trincha.userData.molhar(Math.min(1, (a + b + va + vb) * 3), '#cfa95e');
-      filmeMdfMat.estado(v('ponto')); filmeFitaMat.estado(v('ponto'));
+      const noMdf = a < 1 || b < 1, [pa, pb] = noMdf ? [a, b] : [va, vb];
+      empurrada.userData.atualiza(r, t, { normal: [0, 0, 1], plano: [0, yM, noMdf ? ZB : FZ], gasto: pa < 1 ? pa : pb });
+      if ((pa < 1 ? pa * (yE - yM) : pb * (yM - yS)) < MEIA) empurrada.visible = false;   // enquanto há fio na frente, o pincel empurra o próprio fio
       cola.estado(v('ponto'));
       // lixa e pano no verso da fita (ao lado da borda, virado para +Z): vão e voltam três vezes ao
       // longo da fita, sem passar das pontas dela (a lixa dobrada tem 7 cm de comprimento)

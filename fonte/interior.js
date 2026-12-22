@@ -1,4 +1,4 @@
-// Entrar e sair de um cômodo (o banheiro e a sala).
+// Entrar e sair de um cômodo (o banheiro, a sala e a cozinha).
 // O cômodo é um .glb separado (modelos/comodos/), no mesmo sistema de coordenadas da casa.
 // Ao entrar: a câmera chega até a janela, a tela escurece por um instante e a câmera
 // aparece dentro do cômodo. Lá dentro ela não atravessa as paredes nem os móveis (barreira).
@@ -9,6 +9,7 @@ import { clonar, preencher } from './html.js';
 import { carregarGlb } from './modelo.js';
 import { COMODOS3D } from './demo/comodos.js';
 import { LUZES_ASSADAS } from './demo/luzes-assadas.js';
+import { ligarEspelho } from './espelho.js';
 
 const palco = $('[data-palco]');
 const cortina = $('[data-cortina]');
@@ -69,9 +70,8 @@ export function carregarComodo(id) {
       aliviar(grupo);
       await assarLuz(grupo, def.arquivo);
       tres.scene.add(grupo);
-      // placa escura atrás da porta fechada
-      if (def.fundoPorta) {
-        const f = def.fundoPorta;
+      // placas escuras atrás das portas fechadas (uma ou uma lista)
+      for (const f of [].concat(def.fundoPorta || [])) {
         const placa = new THREE.Mesh(new THREE.PlaneGeometry(f.x1 - f.x0, f.y1 - f.y0), new THREE.MeshBasicMaterial({ color: '#1d1a17' }));
         placa.position.set((f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, f.z);
         placa.rotation.y = f.z > (def.caixa[2] + def.caixa[5]) / 2 ? Math.PI : 0;   // de frente para dentro do cômodo
@@ -342,7 +342,11 @@ function ligarDentro(id, def, { grupo, obstaculos }) {
     casa.traverse((o) => {
       if (!o.visible) return;
       let sai = def.esconder.includes(o.name);
-      if (!sai && o.isMesh && lado) { caixa.setFromObject(o); sai = !caixa.isEmpty() && caixa.max[lado.eixo] < lado.de; }
+      // ladoVisivel.de: some o que fica todo antes de `de` no eixo; ladoVisivel.ate: some o que fica todo depois de `ate`
+      if (!sai && o.isMesh && lado) {
+        caixa.setFromObject(o);
+        sai = !caixa.isEmpty() && (lado.de != null ? caixa.max[lado.eixo] < lado.de : caixa.min[lado.eixo] > lado.ate);
+      }
       if (sai) { o.visible = false; guardado.escondidos.push(o); }
     });
   }
@@ -359,6 +363,7 @@ function ligarDentro(id, def, { grupo, obstaculos }) {
   luzes.teto.shadow.autoUpdate = false;
   luzes.teto.shadow.needsUpdate = true;
   luzes.hemi.intensity = 0.55;
+  ligarEspelho(grupo, def, renderer, scene);
   // câmera: lente mais aberta, chega mais perto, não sai do cômodo nem atravessa os móveis
   guardado.camera = {
     near: camera.near, minD: controles.minDistance, maxD: controles.maxDistance,
@@ -427,9 +432,8 @@ function montarPontos() {
       el.dataset.ponto = p.demo;
       el.setAttribute('aria-label', `${p.nome}: ver aplicação`);
       camadaPontos.appendChild(preencher(el, p));
-      // `lado` (opcional) fixa o lado do nome: 'esquerda', 'acima' ou 'abaixo'; sem ele, o nome fica à direita
-      if (p.lado === 'acima' || p.lado === 'abaixo') el.classList.add(`is-${p.lado}`);
-      pontos.push({ el, comodo, p: new THREE.Vector3(...p.pos), esquerda: p.lado === 'esquerda' });
+      // `lado` (opcional): o lado preferido do nome ('esquerda', 'acima' ou 'abaixo'); sem ele, à direita
+      pontos.push({ el, comodo, p: new THREE.Vector3(...p.pos), nome: el.querySelector('.ponto__nome'), marca: el.querySelector('.ponto__marca'), prefere: p.lado || 'direita', lado: null, semNome: false });
     }
   }
 }
@@ -455,11 +459,78 @@ function posicionarPontos(camera, canvas) {
       oculto = vista.intersectObjects(obst, false).length > 0;
     }
     pt.el.classList.toggle('is-oculto', oculto);
+    pt.oculto = oculto;
     if (!oculto) {
-      const x = (tmp.x * 0.5 + 0.5) * w;
-      pt.el.style.transform = `translate3d(${x.toFixed(1)}px, ${((-tmp.y * 0.5 + 0.5) * h).toFixed(1)}px, 0)`;
-      pt.el.classList.toggle('is-esquerda', pt.esquerda || x > w - 190);   // perto da borda direita, o nome vai para a esquerda da gota
+      pt.x = (tmp.x * 0.5 + 0.5) * w; pt.y = (-tmp.y * 0.5 + 0.5) * h;
+      pt.el.style.transform = `translate3d(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px, 0)`;
     }
+  }
+  arrumarNomes(canvas, w, h);
+}
+
+// ---- nomes das gotas sem um cobrir o outro (no celular, várias gotas ficam perto umas das outras)
+// O nome pode ficar à direita, à esquerda, acima ou abaixo da gota. O de cada gota visível vai para o lado que menos
+// cobre outro nome, outra gota, um botão da tela ou a borda; entre lados livres vale o pedido em `lado`. O lado de
+// agora tem vantagem, para o nome não ficar pulando enquanto a câmera gira. Se nenhum lado couber, o nome some e a
+// gota fica.
+const LADOS = ['direita', 'esquerda', 'acima', 'abaixo'];
+const cobre = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+let medidasDe = '', botoes = [];
+function medirNomes(canvas, w, h) {
+  if (!pontos[0].nome.offsetWidth) return false;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  for (const pt of pontos) { pt.nw = pt.nome.offsetWidth; pt.nh = pt.nome.offsetHeight; pt.raio = pt.marca.offsetWidth / 2; pt.rem = rem; }
+  const c = canvas.getBoundingClientRect();
+  botoes = [...document.querySelectorAll('.palco__voltar, .gaveta__alca')].map((e) => e.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left - c.left, b.top - c.top, b.right - c.left, b.bottom - c.top]);
+  medidasDe = `${w}x${h}`;
+  return true;
+}
+// retângulo do nome em cada lado, em px da tela (as mesmas distâncias do css/demo.css)
+function caixaDoNome(pt, lado, w) {
+  const { x, y, nw, nh, rem } = pt, x0 = x + pt.raio + 0.55 * rem;
+  if (lado === 'direita') return [x0, y - nh / 2, x0 + nw, y + nh / 2];
+  if (lado === 'esquerda') return [x - 1.6 * rem - nw, y - nh / 2, x - 1.6 * rem, y + nh / 2];
+  const meio = nw / 2 + 8, cx = Math.min(Math.max(x, meio), Math.max(meio, w - meio));     // sem sair da tela
+  const y0 = lado === 'acima' ? y - 1.5 * rem - nh : y + 1.7 * rem;
+  return [cx - nw / 2, y0, cx + nw / 2, y0 + nh];
+}
+function arrumarNomes(canvas, w, h) {
+  const vis = pontos.filter((pt) => !pt.oculto);
+  if (!vis.length || (medidasDe !== `${w}x${h}` && !medirNomes(canvas, w, h))) return;
+  const tela = [4, 4, w - 4, h - 4];
+  for (const pt of vis) {
+    const g = pt.raio + 2;
+    pt.gota = [pt.x - g, pt.y - g, pt.x + g, pt.y + g];
+    pt.caixa = caixaDoNome(pt, pt.lado || pt.prefere, w);
+  }
+  const custo = (pt, c) => {
+    let s = 2 * (pt.nw * pt.nh - cobre(c, tela));
+    for (const b of botoes) s += cobre(c, b);
+    for (const o of vis) if (o !== pt) s += 1.5 * cobre(c, o.gota) + cobre(c, o.caixa);
+    return s;
+  };
+  for (let volta = 0; volta < 2; volta++) for (const pt of vis) {
+    let melhor = Infinity, escolha = null, caixa = null;
+    for (const lado of LADOS) {
+      const c = caixaDoNome(pt, lado, w), a = pt.nw * pt.nh;
+      const s = custo(pt, c) + (lado === pt.prefere ? 0 : 0.03 * a) - (lado === pt.lado ? 0.10 * a : 0);
+      if (s < melhor) { melhor = s; escolha = lado; caixa = c; }
+    }
+    pt.novo = escolha; pt.caixa = caixa;
+  }
+  const mostrados = [];
+  for (const pt of vis) {
+    if (pt.novo !== pt.lado) {
+      for (const l of LADOS) pt.el.classList.toggle(`is-${l}`, l === pt.novo);
+      pt.lado = pt.novo;
+    }
+    if (pt.lado === 'acima' || pt.lado === 'abaixo') pt.el.style.setProperty('--nome-dx', `${Math.round((pt.caixa[0] + pt.caixa[2]) / 2 - pt.x)}px`);
+    let tapado = 0;
+    for (const o of mostrados) tapado += cobre(pt.caixa, o.caixa);
+    for (const o of vis) if (o !== pt) tapado += cobre(pt.caixa, o.gota);
+    const some = tapado > (pt.semNome ? 0.05 : 0.15) * pt.nw * pt.nh;
+    if (some !== pt.semNome) { pt.semNome = some; pt.el.classList.toggle('is-sem-nome', some); }
+    if (!some) mostrados.push(pt);
   }
 }
 

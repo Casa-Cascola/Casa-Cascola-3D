@@ -54,7 +54,7 @@ export default {
     nivel: { camera: [4.45, 1.52, 3.22], alvo: [4.80, 1.48, 2.86] },
   },
   area: 'direita',
-  luz: { pos: [3.95, 2.30, 3.40], alvo: [4.75, 1.30, 2.70], forca: 6 },
+  luz: { pos: [3.95, 2.30, 3.40], alvo: [4.75, 1.30, 2.70], forca: 4, angulo: 1.05, exposicao: 0.92 },
 
   montar(ctx) {
     const { r, raiz } = ctx;
@@ -113,7 +113,7 @@ export default {
 
     // ---- ferramentas
     // panos: flanela amarela (aparece contra a parede branca e o feltro escuro)
-    const arma = pistola('nao-mais-pregos'), trapoParede = pano('#e8b630', 0.045), trapo = pano('#e8b630', 0.045);
+    const arma = pistola('nao-mais-pregos'), trapoParede = pano('#d9a021', 0.045), trapo = pano('#d9a021', 0.045);
     arma.name = 'Pistola'; trapoParede.name = 'PanoParede'; trapo.name = 'Pano';
     raiz.add(arma, trapoParede, trapo);
     // Pistola com pose fixa: eixo (do bico para o cabo) a 32° da normal do verso (-x), inclinado para

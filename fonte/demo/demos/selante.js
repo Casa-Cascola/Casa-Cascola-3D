@@ -35,9 +35,9 @@
 //                e saem (no mundo, a partir do começo/fim da junta)
 //   textos       { porque: [[legenda, ...padrões]], resultado: [[legenda, ...padrões]] }
 import * as THREE from 'three';
-import { Caminho, criarCordao, perfilRedondo, perfilCantoAlto, perfilFita, deslocar, faixaDaJunta } from '../cordao.js';
-import { pistola, pano, PANO, seguirCaminho, rolinhoFita, pontaPuxada, materialFita, orientar, espatulaAcabamento, fundoNaDirecao } from '../pecas.js';
-import { reto, mistura } from '../motor.js';
+import { Caminho, criarCordao, perfilRedondo, perfilCantoAlto, perfilFita, deslocar, faixaDaJunta, sombraDoCordao } from '../cordao.js';
+import { pistola, pano, PANO, seguirCaminho, rolinhoFita, pontaPuxada, materialFita, orientar, espatulaAcabamento, sobraDaEspatula, fundoNaDirecao } from '../pecas.js';
+import { reto, mistura, limita } from '../motor.js';
 
 // Tomadas a partir da junta, pensadas como na gravação de um vídeo de demonstração: a câmera fica
 // parada e longe o bastante para a junta inteira caber no quadro; quem se mexe é a ferramenta, que
@@ -87,6 +87,9 @@ export function demoDeSelante(p) {
     montar(ctx) {
       const { r, raiz } = ctx;
       const V = (a) => new THREE.Vector3(...a);
+      // peças do cômodo que aparecem no quadro na frente do alvo (a folha da porta aberta): marcadas, a
+      // câmera não as deixa transparentes
+      for (const nome of p.visiveis || []) ctx.pega(nome);
       const de = V(p.junta.de), ate = V(p.junta.ate), n = V(p.junta.normal).normalize();
       const t = ate.clone().sub(de).normalize(), b = new THREE.Vector3().crossVectors(t, n).normalize();
       const bis = n.clone().add(b).normalize();                 // para fora do canto, entre as duas superfícies
@@ -118,15 +121,18 @@ export function demoDeSelante(p) {
       // ---- o selante: como sai do bico (encostado na superfície B) e depois do acabamento (filete côncavo)
       const sel = ctx.materia(p.produto);
       const [LARG, ALT] = p.cordao || [0.0075, 0.0055];
-      const fresco = criarCordao(junta, deslocar(perfilRedondo(LARG, ALT), LARG * 0.42), sel.mat, { pontas: 'cupula', variacao: 0.05, ondula: 0.05, semente: p.semente || 7 });
+      const fresco = criarCordao(junta, deslocar(perfilRedondo(LARG, ALT, 12), LARG * 0.42), sel.mat, { passo: 0.0015, pontas: 'cupula', variacao: 0.06, ondula: 0.018, semente: p.semente || 7 });
       const [PB, PN] = p.alisado || [0.0062, 0.0062];
-      const alisado = criarCordao(junta, perfilCantoAlto(PB, PN), sel.mat, { pontas: 'cupula' });
+      const alisado = criarCordao(junta, perfilCantoAlto(PB, PN), sel.mat, { pontas: 'corte' });
       fresco.name = 'CordaoFresco'; alisado.name = 'CordaoAlisado';
-      raiz.add(fresco, alisado);
+      // sombra de contato nas duas superfícies: mais larga no cordão fresco, estreita no filete alisado
+      const sombraFresco = sombraDoCordao(junta, { lado: LARG + 0.007, alto: ALT + 0.007 });
+      const sombraAlisado = sombraDoCordao(junta, { lado: PB + 0.005, alto: PN + 0.005, miolo: PB / (PB + 0.005) });
+      raiz.add(fresco, alisado, sombraFresco, sombraAlisado);
 
       // ---- ferramentas
       // pano: flanela amarela (aparece contra a parede e os acabamentos brancos)
-      const TAM_PANO = 0.028, trapo = pano('#e8b630', TAM_PANO, { quina: true }), arma = pistola(p.produto), alisa = espatulaAcabamento();
+      const TAM_PANO = 0.028, trapo = pano('#d9a021', TAM_PANO, { quina: true }), arma = pistola(p.produto), alisa = espatulaAcabamento();
       trapo.name = 'Pano'; arma.name = 'Pistola'; alisa.name = 'Espatula';
       raiz.add(trapo, arma, alisa);
       const rep = p.repouso || {};
@@ -178,6 +184,7 @@ export function demoDeSelante(p) {
         fixo: { eixo: eixoE.toArray(), lado: ladoE.toArray() },
         repouso: rep.espatula ? { desloca: rep.espatula } : { recua: 0.2 }, saida: rep.espatulaSaida ? { desloca: rep.espatulaSaida } : { recua: 0.25 },
       });
+      sobraDaEspatula(alisa, sel.mat);
       // pano de pé sobre a dobra, encostado no canto pela bissetriz, de uma ponta à outra da junta: a
       // dobra fica a 0,3 mm das duas superfícies (afastamentos achados pela malha do pano). O caminho
       // começa e termina meio pano (mais 2 mm) para dentro das pontas da junta: o pano não passa delas
@@ -282,7 +289,7 @@ export function demoDeSelante(p) {
           fita.malha.userData.mostrar(0, k * (1 - tira));
           fita.rolo.visible = fr > 0.01 && fr < 2.99;
           if (fita.rolo.visible) {
-            const lim = (x) => mistura(0.02, 0.98, x);
+            const beira = Math.max(0.02, 0.04 / L), lim = (x) => mistura(beira, 1 - beira, x);   // o rolo (4,6 cm de raio) não passa das pontas da junta
             if (fr <= 1) naFita(fita.rolo, lim(0), 0.06 * (1 - fr));
             else if (fr <= 2) naFita(fita.rolo, lim(k), 0);
             else naFita(fita.rolo, lim(1), 0.06 * (fr - 2) * 2);
@@ -293,8 +300,9 @@ export function demoDeSelante(p) {
         }
         // cordão novo atrás do bico; filete alisado atrás da espátula (o fresco some onde ela passou)
         const s = v('pistola.s'), a = v('espatula.s');
-        fresco.userData.mostrar(a, s);
-        alisado.userData.mostrar(0, a);
+        fresco.userData.mostrar(a, s); sombraFresco.userData.mostrar(a, s);
+        alisado.userData.mostrar(0, a); sombraAlisado.userData.mostrar(0, a, 0.24);
+        alisa.userData.sobra(limita(a * L / 0.5));                // meio metro de junta enche o rolinho
         sel.estado(v('cura'));
         arma.userData.apertar(s);
       });

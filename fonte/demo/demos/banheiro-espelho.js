@@ -20,6 +20,7 @@ import {
   rolinhoFita,
   RAIO_ROLO_FITA,
   pontaPuxada,
+  pecaDasDemos,
   materialFita,
   orientar,
 } from "../pecas.js";
@@ -90,7 +91,7 @@ export default {
     },
   },
   // luz de trabalho (sombra das ferramentas e do espelho fora da parede): acima e à direita
-  luz: { pos: [3.75, 5.45, -2.85], alvo: [3.05, 4.72, -3.5], forca: 6 },
+  luz: { pos: [3.75, 5.45, -2.85], alvo: [3.05, 4.72, -3.5], forca: 3, exposicao: 0.84 },
 
   montar(ctx) {
     const { r, raiz } = ctx;
@@ -104,20 +105,11 @@ export default {
     pivo.updateMatrixWorld(true);
     for (const nome of ["Banheiro_Espelho", "Banheiro_EspelhoLed"])
       pivo.attach(ctx.pega(nome));
-    // Verso do espelho: disco cinza (a tinta de proteção do espelho) com a face voltada para -z do
-    // pivô. É ele que projeta a sombra do espelho (as peças do .blend não projetam sombra).
-    const verso = new THREE.Mesh(
-      new THREE.CircleGeometry(RAIO_LED + 0.002, 72),
-      new THREE.MeshStandardMaterial({
-        color: "#7f868b",
-        roughness: 0.75,
-        metalness: 0.1,
-        side: THREE.DoubleSide,
-      }),
-    );
-    verso.rotation.y = Math.PI;
-    verso.position.z = VERSO;
-    verso.castShadow = verso.receiveShadow = true;
+    // Verso do espelho: disco pintado de cinza, com a borda lapidada (Verso_Espelho, do Blender), com a
+    // face voltada para -z do pivô. É ele que projeta a sombra do espelho (as peças do .blend não projetam).
+    const verso = pecaDasDemos("Verso_Espelho");
+    verso.name = "VersoEspelho";
+    verso.position.z = VERSO + 0.0006;
     pivo.add(verso);
     // Trilhas espelho.pos / espelho.rot: na parede (rotação 0) e fora dela, girado 180° em torno do
     // eixo vertical, com o verso voltado para a câmera.
@@ -190,7 +182,7 @@ export default {
 
     // ---- ferramentas
     const arma = pistola("pl700");
-    const trapo = pano("#f2efe4", 0.03);
+    const trapo = pano("#d9a021", 0.03);
     const rolo = rolinhoFita(LARGURA_FITA),
       ponta = pontaPuxada(LARGURA_FITA);
     arma.name = "Pistola";

@@ -12,9 +12,8 @@
 // virado para a sala. Depois da aplicação ela gira de volta e é pressionada na parede.
 import * as THREE from 'three';
 import { Caminho, criarCordao, perfilRedondo } from '../cordao.js';
-import { pistola, pano, seguirCaminho } from '../pecas.js';
+import { pistola, pano, seguirCaminho, pecaDasDemos } from '../pecas.js';
 import { reto, limita } from '../motor.js';
-import { relevo } from '../materia.js';
 
 const ZP = -0.30;                         // face da parede
 const C = [1.40, 0.08, ZP];               // meio do verso do rodapé (o pivô da peça)
@@ -23,7 +22,7 @@ const AFASTA = 0.24, SOBE = 0.15;         // quanto a peça sai da parede e sobe
 const FOLGA = 0.0015;                     // espessura do adesivo depois de pressionado
 // cordões verticais de 6 cm no verso, a cada 24 cm (x e y no verso da peça, origem no meio)
 const CORDOES = [-0.48, -0.24, 0, 0.24, 0.48].map((x) => ({ x, y0: -0.03, y1: 0.03 }));
-const LARG = 0.007, ALT = 0.006;          // cordão como sai do bico
+const LARG = 0.0085, ALT = 0.0065;          // cordão como sai do bico
 
 export default {
   id: 'sala-rodape', produto: 'nao-mais-pregos', comodo: 'sala',
@@ -38,7 +37,7 @@ export default {
     // (de mais longe e baixa, o pufe da sala entra na frente).
     longe: { camera: [1.62, 0.62, 0.85], alvo: [1.40, 0.20, -0.10], retrato: { camera: [1.55, 1.60, 1.35], alvo: [1.40, 0.20, -0.10] } },
   },
-  luz: { pos: [1.95, 1.35, 0.9], alvo: [1.4, 0.15, -0.25], forca: 6 },
+  luz: { pos: [1.95, 1.35, 0.9], alvo: [1.4, 0.15, -0.25], forca: 4, exposicao: 0.88 },
 
   montar(ctx) {
     const { r, raiz } = ctx;
@@ -58,12 +57,8 @@ export default {
 
     // ---- verso do rodapé: MDF cru (só a frente e o topo têm a laca). É o lado poroso que recebe o
     // adesivo. Filho do pivô, colado no verso (z = 0 do pivô, virado para a parede, -z).
-    const gVerso = new THREE.PlaneGeometry(MEIO * 2 - 0.002, ALTO * 2 - 0.002), uvV = gVerso.attributes.uv;
-    for (let i = 0; i < uvV.count; i++) uvV.setXY(i, uvV.getX(i) * MEIO * 2 / 0.05, uvV.getY(i) * ALTO * 2 / 0.05);   // grão a cada 5 cm
-    const grao = relevo('grao').clone(); grao.needsUpdate = true;
-    const verso = new THREE.Mesh(gVerso, new THREE.MeshStandardMaterial({ color: '#a8835a', roughness: 0.95, normalMap: grao, normalScale: new THREE.Vector2(0.5, 0.5) }));
-    verso.rotation.y = Math.PI; verso.position.set(0, 0, -0.0002); verso.receiveShadow = true;
-    verso.name = 'VersoMDF';                               // película da textura, colada no verso da peça
+    const verso = pecaDasDemos('Verso_Rodape');                  // placa fina do Blender, rente ao verso (olha para -z)
+    verso.name = 'VersoMDF';
     pivo.add(verso);
 
     // ---- destaque laranja: na frente do rodapé (etapa "Por que usar")
@@ -113,7 +108,7 @@ export default {
 
     // ---- ferramentas
     // panos de limpeza: flanela amarela (aparece contra a parede branca); o úmido, de tirar o excesso, é claro
-    const arma = pistola('nao-mais-pregos'), trapo = pano('#e8b630', 0.028), trapoParede = pano('#e8b630', 0.028), umido = pano('#e6eef2', 0.016);
+    const arma = pistola('nao-mais-pregos'), trapo = pano('#d9a021', 0.028), trapoParede = pano('#d9a021', 0.028), umido = pano('#2f6fb3', 0.016, { quina: true });
     arma.name = 'Pistola'; trapo.name = 'Pano'; trapoParede.name = 'PanoParede'; umido.name = 'PanoUmido';
     raiz.add(arma, trapo, trapoParede, umido);
     // Pistola com pose fixa: eixo (do bico para o cabo) a 45° da normal do verso, inclinado para cima;
@@ -132,9 +127,10 @@ export default {
     seguirCaminho(r, 'pano', trapo, new Caminho(zigue.map(([x, y]) => noVersoFora(x, y)), { normal: [0, 0, 1] }), {
       inclina: 0, repouso: { desloca: [0.08, 0.2, 0.25] }, saida: { desloca: [-0.08, 0.2, 0.25] },
     });
-    // pano úmido: deitado no topo do rodapé, encostado na parede, de um lado para o outro
-    const lim = new Caminho([naParedeEm(-MEIO + 0.03, ALTO + 0.0005, 0.011), naParedeEm(MEIO - 0.03, ALTO + 0.0005, 0.011)], { normal: [0, 1, 0] });
-    seguirCaminho(r, 'umido', umido, lim, { inclina: 0, repouso: { desloca: [-0.1, 0.14, 0.2] }, saida: { desloca: [0.1, 0.14, 0.2] } });
+    // pano úmido: de pé sobre a dobra, no canto entre o topo do rodapé e a parede, de um lado para o outro
+    const BIS = [0, Math.SQRT1_2, Math.SQRT1_2], FOLGA_PANO = 0.0054;
+    const lim = new Caminho([naParedeEm(-MEIO + 0.03, ALTO + FOLGA_PANO, FOLGA_PANO), naParedeEm(MEIO - 0.03, ALTO + FOLGA_PANO, FOLGA_PANO)], { normal: BIS });
+    seguirCaminho(r, 'umido', umido, lim, { fixo: { eixo: BIS, lado: [1, 0, 0] }, repouso: { desloca: [-0.1, 0.14, 0.2] }, saida: { desloca: [0.1, 0.14, 0.2] } });
     for (const n of ['pistola', 'parede', 'pano', 'umido']) r.inicio(n + '.vis', 0);
     for (const [k, v] of Object.entries({ cura: 0, destaque: 0, excesso: 0 })) r.inicio(k, v);
     const chegar = (nome) => r.mostra(nome).vai(nome + '.livre', 0, 1.0);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { VISAO_GERAL } from './dados.js';
+import { VISAO_GERAL, CONTORNO_DA_CASA } from './dados.js';
 import { $, estado, comodoPorId, reduzMovimento, toque } from './util.js';
 import { carregarCasa } from './modelo.js';
 import { posicionarPinos } from './pinos.js';
@@ -86,12 +86,14 @@ export function iniciarCena(canvas, { aoProgresso }) {
   const HORIZONTE = new THREE.Color('#dbe6ef');
   scene.fog = new THREE.Fog(HORIZONTE, 45, 150);
 
-  // céu: degradê do azul Cascola até o horizonte claro
+  // céu: degradê do azul Cascola até o horizonte claro. O shader escreve a cor direto na tela, sem a
+  // conversão de linear para sRGB que o three.js faz nos outros materiais: a cor da base já entra
+  // convertida, para o céu terminar na mesma cor da névoa do gramado, sem uma linha no horizonte
   const ceu = new THREE.Mesh(
     new THREE.SphereGeometry(400, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { topo: { value: new THREE.Color('#163f72') }, meio: { value: new THREE.Color('#79a6d2') }, base: { value: HORIZONTE } },
+      uniforms: { topo: { value: new THREE.Color('#163f72') }, meio: { value: new THREE.Color('#79a6d2') }, base: { value: HORIZONTE.clone().convertLinearToSRGB() } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'uniform vec3 topo; uniform vec3 meio; uniform vec3 base; varying vec3 vP; void main(){ float h = max(vP.y, 0.0); vec3 c = mix(base, meio, smoothstep(0.0, 0.18, h)); c = mix(c, topo, smoothstep(0.18, 0.75, h)); gl_FragColor = vec4(c, 1.0); }',
     }),
@@ -142,6 +144,81 @@ export function iniciarCena(canvas, { aoProgresso }) {
     aplicarDeslocamento(true);
   }
 
+  // ---- a casa inteira na área livre da tela (celular e tablet em pé, celular deitado)
+  // compacta: telas em que o título, o menu e a barra do navegador disputam espaço com a casa.
+  // vistaGeral: a câmera está do lado de fora, mostrando a casa inteira (nenhum cômodo escolhido).
+  const compacta = () => canvas.clientWidth < canvas.clientHeight || canvas.clientHeight < 450;
+  const vistaGeral = () => !estado.dentro && !estado.comodo && estado.modo !== 'demo';
+  const blocoAbertura = document.querySelector('[data-abertura]');
+  const botaoVoltar = document.querySelector('[data-acao="voltar"]');
+  const gaveta = document.querySelector('[data-gaveta]');
+  const alca = document.querySelector('.gaveta__alca');
+  // Retângulo do canvas (px) que sobra entre os elementos da página: acima do título na abertura (ao
+  // lado dele, com o celular deitado); abaixo do botão Voltar e fora da alça ao explorar; fora do menu
+  // quando ele está aberto. O menu e a alça ficam embaixo ou do lado, conforme a tela (css/). Usa as
+  // medidas de layout (offset*), que já são as finais enquanto o menu ainda desliza.
+  function areaLivre() {
+    const w = canvas.clientWidth, h = canvas.clientHeight, emPe = w < h;
+    const a = { x0: 0, y0: 0, x1: w, y1: h };
+    const alcaEmbaixo = alca && alca.offsetWidth > alca.offsetHeight;
+    const abertura = estado.modo === 'abertura', aberto = estado.menuAberto && gaveta;
+    if (abertura && emPe) a.y1 = blocoAbertura?.offsetTop ?? h;
+    if (abertura && !emPe) a.x0 = Math.min(w * 0.42, (blocoAbertura?.offsetLeft ?? 0) + (blocoAbertura?.querySelector('h1 span')?.offsetWidth ?? 0));
+    if (!abertura && !aberto && emPe && botaoVoltar && !botaoVoltar.hidden) a.y0 = botaoVoltar.offsetTop + botaoVoltar.offsetHeight;
+    if (aberto && gaveta.offsetWidth < w * 0.8) a.x1 = w - gaveta.offsetWidth;
+    else if (aberto) a.y1 = h - gaveta.offsetHeight;
+    if (alcaEmbaixo && !abertura) a.y1 -= alca.offsetHeight;
+    if (alca && !alcaEmbaixo) a.x1 -= alca.offsetWidth;
+    const mx = (a.x1 - a.x0) * 0.05, my = (a.y1 - a.y0) * 0.07;
+    return { x0: a.x0 + mx, y0: a.y0 + my, x1: a.x1 - mx, y1: a.y1 - my };
+  }
+  // Com a câmera na direção `dir` (vetor unitário do alvo para a câmera), a menor distância em que o
+  // contorno da casa cabe na área livre (bisseção) e o deslocamento da imagem (fração da tela, como em
+  // setViewOffset) que põe o contorno no meio dela.
+  const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _c = new THREE.Vector3(), CIMA = new THREE.Vector3(0, 1, 0);
+  function casaNaArea(dir, alvo) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, a = areaLivre();
+    const s = h / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);   // pixels por unidade de tangente
+    _f.copy(dir).negate(); _r.crossVectors(_f, CIMA).normalize(); _u.crossVectors(_r, _f);
+    const projetar = (dist) => {
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of CONTORNO_DA_CASA) {
+        _c.set(p[0], p[1], p[2]).sub(alvo).addScaledVector(dir, -dist);
+        const z = _c.dot(_f), x = _c.dot(_r) / z * s, y = _c.dot(_u) / z * s;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      return { x0, x1, y0, y1 };
+    };
+    let perto = 16, longe = 160;
+    for (let i = 0; i < 24; i++) {
+      const m = (perto + longe) / 2, c = projetar(m);
+      if (c.x1 - c.x0 > a.x1 - a.x0 || c.y1 - c.y0 > a.y1 - a.y0) perto = m; else longe = m;
+    }
+    const c = projetar(longe);
+    return {
+      dist: longe,
+      x: (w / 2 + (c.x0 + c.x1) / 2 - (a.x0 + a.x1) / 2) / w,
+      y: (h / 2 - (c.y0 + c.y1) / 2 - (a.y0 + a.y1) / 2) / h,
+    };
+  }
+  // limites do zoom e da névoa para a distância em que a casa cabe na tela
+  function ajustarDistancias(dist) {
+    controles.maxDistance = Math.max(46, dist * 1.15);
+    scene.fog.near = Math.max(45, dist + 10); scene.fog.far = scene.fog.near + 105;
+  }
+  // A área livre mudou (o menu abriu ou fechou): a câmera vai para a distância em que a casa cabe,
+  // sem mudar o ângulo que a pessoa escolheu.
+  const _dir = new THREE.Vector3();
+  function acomodar() {
+    if (!compacta() || !vistaGeral() || estado.modo === 'abertura' || voo) return;
+    _dir.subVectors(camera.position, controles.target);
+    const atual = _dir.length(), { dist } = casaNaArea(_dir.normalize(), controles.target);
+    if (Math.abs(dist / atual - 1) < 0.02) return;
+    ajustarDistancias(dist);
+    const alvo = controles.target.toArray();
+    voar({ camera: _dir.multiplyScalar(dist).add(controles.target).toArray(), alvo, exato: true }, 0.7);
+  }
+
   // União dos retângulos (na tela) do painel da demonstração e do Zeca, ou null se não estão à mostra.
   const painelDemo = document.querySelector('.demo__painel'), zeca = document.querySelector('[data-zeca]');
   function retanguloDoPainel() {
@@ -154,10 +231,13 @@ export function iniciarCena(canvas, { aoProgresso }) {
 
   // ---- deslocamento da imagem: a casa sai de trás do título e do menu aberto
   const desloc = { x: 0, y: 0 };
-  const gaveta = document.querySelector('[data-gaveta]');
   function deslocamentoDesejado() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const largo = w / h > 1.15 && w > 900;
+    if (compacta() && vistaGeral()) {
+      _dir.subVectors(camera.position, controles.target);
+      if (_dir.lengthSq() > 1) return casaNaArea(_dir.normalize(), controles.target);
+    }
     if (estado.modo === 'abertura') return largo ? { x: -0.16, y: 0.02 } : { x: 0, y: -0.07 };
     // Na demonstração, a imagem sai de trás do painel e do Zeca. O retângulo ocupado por eles é
     // medido na tela; a cena é centrada na maior área livre: à direita dele (altura toda) ou acima
@@ -185,9 +265,14 @@ export function iniciarCena(canvas, { aoProgresso }) {
     // dentro de um cômodo a câmera já está perto: a imagem fica no meio
     return { x: 0, y: estado.dentro ? 0 : 0.06 };
   }
+  // A aproximação é medida em tempo (constante de 0,2 s), e não em quadros: em aparelho lento a imagem
+  // chega ao lugar na mesma hora que em aparelho rápido.
+  let ultimoDesloc = 0;
   function aplicarDeslocamento(instantaneo) {
     const alvo = deslocamentoDesejado();
-    const k = instantaneo || reduzMovimento ? 1 : 0.08;
+    const agora = performance.now(), dt = Math.min(0.25, (agora - ultimoDesloc) / 1000);
+    ultimoDesloc = agora;
+    const k = instantaneo || reduzMovimento ? 1 : 1 - Math.exp(-dt / 0.2);
     const nx = desloc.x + (alvo.x - desloc.x) * k, ny = desloc.y + (alvo.y - desloc.y) * k;
     if (!instantaneo && Math.abs(nx - desloc.x) < 1e-5 && Math.abs(ny - desloc.y) < 1e-5) return;
     desloc.x = nx; desloc.y = ny;
@@ -200,6 +285,13 @@ export function iniciarCena(canvas, { aoProgresso }) {
   // `exato`: enquadramento de dentro de um cômodo; não afasta no celular em pé (a parede está logo atrás)
   function vista(v) {
     const alvo = new THREE.Vector3(...v.alvo);
+    if (v.geral) {
+      // tela compacta: a distância sai do tamanho da área livre, e não de um fator fixo
+      const dir = new THREE.Vector3(...v.camera).sub(alvo);
+      const dist = compacta() ? casaNaArea(dir.clone().normalize(), alvo).dist : dir.length() * ajuste;
+      ajustarDistancias(dist);
+      return { pos: alvo.clone().add(dir.setLength(dist)), alvo };
+    }
     const off = new THREE.Vector3(...v.camera).sub(alvo).multiplyScalar(v.exato ? 1 : ajuste);
     return { pos: alvo.clone().add(off), alvo };
   }
@@ -282,8 +374,10 @@ export function iniciarCena(canvas, { aoProgresso }) {
   // os pais; o Raycaster testa as malhas mesmo invisíveis). Os obstáculos são só malhas do cômodo:
   // as ferramentas das demonstrações nunca ficam transparentes, as peças do cômodo que uma
   // demonstração move (presas num pivô) ficam.
+  // peça escondida não bloqueia, e a peça que a demonstração usa (marca __demo, posta pelo palco.js)
+  // é o assunto da cena: ela nunca fica transparente
   function bloqueia(o) {
-    for (let p = o; p; p = p.parent) if (!p.visible) return false;
+    for (let p = o; p; p = p.parent) if (!p.visible || p.userData.__demo) return false;
     return true;
   }
   function prenderCamera() {
@@ -359,6 +453,17 @@ export function iniciarCena(canvas, { aoProgresso }) {
     precisaDesenhar = true;
   }
 
+  // ---- exposição: a demonstração com peça branca em parede branca pede uma exposição menor (como numa
+  // foto): a parede sai do branco puro e o brilho e a sombra do cordão aparecem. A troca leva ~0,5 s.
+  const EXPOSICAO = 1;
+  let exposicaoAlvo = EXPOSICAO;
+  function acertarExposicao(dt) {
+    const e = renderer.toneMappingExposure, falta = exposicaoAlvo - e;
+    if (!falta) return;
+    renderer.toneMappingExposure = Math.abs(falta) < 0.002 ? exposicaoAlvo : e + falta * (1 - Math.exp(-dt / 0.18));
+    precisaDesenhar = true;
+  }
+
   // ---- laço de desenho
   const tmp = new THREE.Vector3();
   const visivel = { palco: true, aba: true };
@@ -401,6 +506,7 @@ export function iniciarCena(canvas, { aoProgresso }) {
     }
 
     aplicarDeslocamento(false);
+    acertarExposicao(dt);
 
     const preso = !!barreira;
     if (preso) { desejada.copy(camera.position); prenderCamera(); procurarAtrapalhando(); esmaecer(dt); }
@@ -433,13 +539,18 @@ export function iniciarCena(canvas, { aoProgresso }) {
   controles.update();
   aoMudarModo();
 
+  let areaAntes = '';
   new ResizeObserver(() => {
-    const antes = ajuste;
+    const antes = ajuste, area = canvas.clientWidth + 'x' + canvas.clientHeight;
     redimensionar();
-    // dentro de um cômodo quem cuida do enquadramento é a barreira
-    if (Math.abs(antes - ajuste) > 0.01 && !voo && estado.modo !== 'demo' && !estado.dentro) {
+    // dentro de um cômodo quem cuida do enquadramento é a barreira; na tela compacta a distância
+    // depende da largura e da altura, e não só da proporção
+    const mudou = Math.abs(antes - ajuste) > 0.01 || (compacta() && area !== areaAntes);
+    areaAntes = area;
+    if (mudou && !voo && estado.modo !== 'demo' && !estado.dentro) {
       const v = vista(estado.comodo ? comodoPorId[estado.comodo] : VISAO_GERAL);
       camera.position.copy(v.pos); controles.target.copy(v.alvo); controles.update();
+      aplicarDeslocamento(true);
     }
   }).observe(canvas);
   // para de desenhar quando a casa sai da tela ou a aba fica em segundo plano
@@ -459,11 +570,13 @@ export function iniciarCena(canvas, { aoProgresso }) {
 
   return {
     carregar: () => carregarCasa({ scene, renderer, aoProgresso, redesenhar }),
-    voar, enquadrar, aoMudarModo, iniciarLoop, redesenhar, limitar, redimensionar, recomecarResolucao,
+    voar, enquadrar, acomodar, aoMudarModo, iniciarLoop, redesenhar, limitar, redimensionar, recomecarResolucao,
     // usados pelo interior dos cômodos e pelas demonstrações
     tres: { scene, camera, controles, renderer, sol },
     aoQuadro: (fn) => ganchos.push(fn),
     aoDesenhar: (fn) => aoDesenhar.push(fn),
+    // exposição da imagem (1 = a do site); sem valor, volta ao normal. `ja`: sem a passagem suave
+    exposicao(v = EXPOSICAO, ja = false) { exposicaoAlvo = v; if (ja) renderer.toneMappingExposure = v; precisaDesenhar = true; },
     ultimoToque: () => ultimoToque,
     segurando: () => segurando,
     // Move o alvo e a câmera juntos por `d` ([x, y, z]): o ângulo e a distância que a pessoa

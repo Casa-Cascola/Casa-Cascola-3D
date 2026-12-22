@@ -4,8 +4,8 @@
 // doméstico, cordão contínuo com o bico cortado em 45°, alisar com água e detergente neutro antes da
 // película. (A versão que começava com o silicone velho e mofado está em demos/com-problema/.)
 import * as THREE from 'three';
-import { Caminho, arcoElipse, criarCordao, perfilRedondo, perfilCantoAlto, deslocar, faixaDaJunta } from '../cordao.js';
-import { pistola, espatulaAcabamento, pano, seguirCaminho, seguirCantoEspatula } from '../pecas.js';
+import { Caminho, arcoElipse, criarCordao, perfilRedondo, perfilCantoAlto, deslocar, faixaDaJunta, sombraDoCordao } from '../cordao.js';
+import { pistola, espatulaAcabamento, sobraDaEspatula, pano, seguirCaminho, seguirCantoEspatula } from '../pecas.js';
 import { reto, limita } from '../motor.js';
 
 // Pé do vaso no piso (medido no banheiro.blend, depois do Subdivision): uma elipse.
@@ -17,6 +17,7 @@ const A0 = THREE.MathUtils.degToRad(40), A1 = THREE.MathUtils.degToRad(140 - 360
 export default {
   id: 'banheiro-vaso', produto: 'silicone-banheiro-cozinha', comodo: 'banheiro',
   titulo: 'Vaso sanitário',
+  area: 'direita',                                    // o vaso inteiro cabe na coluna ao lado do painel
   // os alvos ficam sempre do lado de fora do vaso (dentro dele a barreira não deixaria a câmera ver)
   tomadas: {
     geral: { camera: [2.72, 4.40, -3.12], alvo: [3.40, 3.36, -2.42] },
@@ -26,7 +27,7 @@ export default {
     esq: { camera: [2.80, 3.80, -2.72], alvo: [3.22, 3.19, -2.20] },
     cura: { camera: [3.16, 3.52, -2.76], alvo: [3.41, 3.17, -2.35] },
   },
-  luz: { pos: [3.95, 4.9, -2.75], alvo: [3.40, 3.15, -2.20], forca: 5 },
+  luz: { pos: [2.70, 4.55, -2.95], alvo: [3.40, 3.15, -2.25], forca: 4.5, exposicao: 0.88 },
 
   montar(ctx) {
     const { r, raiz } = ctx;
@@ -41,12 +42,14 @@ export default {
 
     // ---- o silicone: como sai do bico, e depois de alisado (um filete côncavo entre o pé e o piso)
     const sil = ctx.materia('silicone-banheiro-cozinha');
-    const fresco = criarCordao(junta, deslocar(perfilRedondo(0.0088, 0.0062), 0.0034), sil.mat, { pontas: 'cupula', variacao: 0.05, ondula: 0.05, semente: 3 });
-    const alisado = criarCordao(junta, perfilCantoAlto(0.0072, 0.0068), sil.mat, { pontas: 'cupula' });
-    raiz.add(fresco, alisado);
+    const fresco = criarCordao(junta, deslocar(perfilRedondo(0.0094, 0.0068, 12), 0.0036), sil.mat, { passo: 0.002, pontas: 'cupula', variacao: 0.06, ondula: 0.018, semente: 3 });
+    const alisado = criarCordao(junta, perfilCantoAlto(0.0078, 0.0074, 10), sil.mat, { pontas: 'corte', variacao: 0.05, semente: 5 });
+    // sombra de contato no piso e no pé do vaso: mais larga no cordão fresco, estreita no filete alisado
+    const sombraFresco = sombraDoCordao(junta, { lado: 0.017, alto: 0.013 }), sombraAlisado = sombraDoCordao(junta, { lado: 0.013, alto: 0.0123, miolo: 0.6 });
+    raiz.add(fresco, alisado, sombraFresco, sombraAlisado);
 
     // ---- ferramentas: cada uma chega e sai em linha reta, ao longo do próprio cabo (sem girar perto do vaso)
-    const trapo = pano('#f2efe4', 0.03);
+    const trapo = pano('#d9a021', 0.03);                                // flanela amarela: aparece contra a louça e o piso claros
     const arma = pistola('silicone-banheiro-cozinha');
     const alisa = espatulaAcabamento();
     trapo.name = 'Pano'; arma.name = 'Pistola'; alisa.name = 'Alisa';
@@ -56,6 +59,7 @@ export default {
     // espátula de acabamento: o canto de raio 6 mm no canto entre o pé e o piso, uma aresta deitada no
     // piso e a outra no pé, inclinada para trás do movimento
     seguirCantoEspatula(r, 'alisa', alisa, junta, { inclina: 0.5, ...vemVai() });
+    sobraDaEspatula(alisa, sil.mat);
     // o pano (dobrado, deitado no piso) passa em volta do pé: o meio dele fica a 4,2 cm do pé, a
     // metade da largura do pano (3,75 cm) mais a folga
     const volta = new Caminho(arcoElipse(CX, CZ, AX + 0.042, AZ + 0.042, PISO + 0.001, A0, A1, 120), { normal: [0, 1, 0] });
@@ -115,8 +119,9 @@ export default {
     r.liga((v, t) => {
       faixa.userData.ajustar(v('faixa'), v('faixa.frente'), t);
       const s = v('pistola.s'), a = v('alisa.s');
-      fresco.userData.mostrar(a, s);                  // cordão novo atrás do bico
-      alisado.userData.mostrar(0, a);                 // e alisado atrás da espátula
+      fresco.userData.mostrar(a, s); sombraFresco.userData.mostrar(a, s);          // cordão novo atrás do bico
+      alisado.userData.mostrar(0, a); sombraAlisado.userData.mostrar(0, a, 0.26);   // e alisado atrás da espátula
+      alisa.userData.sobra(limita(a * 1.6));
       sil.estado(v('cura'));
       arma.userData.apertar(s);
     });

@@ -10,6 +10,7 @@ import { FICHAS, caminhoFicha } from '../fichas.js';
 
 // estados: do produto fresco (0) ao curado (último). cor, rugosidade, verniz (brilho molhado), opacidade
 //   borda:  quanto a luz "atravessa" a borda do cordão (dá o aspecto de pasta translúcida, e não de plástico)
+//           negativo: a borda escurece (pasta branca e opaca: o contorno separa o cordão da parede branca)
 //   filme:  como fica uma camada fina espalhada sobre uma superfície (veja criarMateria com `sobre`)
 export const MATERIA = {
   'silicone-banheiro-cozinha': {
@@ -19,7 +20,7 @@ export const MATERIA = {
       { cor: '#e9eef1', rug: 0.24, verniz: 0.5 },    // borracha branca, acetinada (amostra da placa)
     ],
     relevo: { tipo: 'liso', forca: 0.22 },
-    borda: 0.16,
+    borda: -0.22,
     comoCura: 'Silicone de cura acética: durante a aplicação, tem odor característico de vinagre.',
     cura: [['5–10 min', 'forma a película'], ['2–3 mm a cada 24 h', 'tempo de cura'], ['24–72 h', 'cura total']],
     fonte: { nome: 'Ficha técnica Cascola Banheiro e Cozinha', url: caminhoFicha(FICHAS['silicone-banheiro-cozinha']) },
@@ -28,9 +29,9 @@ export const MATERIA = {
   // Espalhada (filme), escurece a superfície e brilha molhada; seca, fica acetinada (ponto de colagem).
   'contato-extraforte': {
     estados: [
-      { cor: '#d6b264', rug: 0.04, verniz: 1, opac: 0.84 },    // líquido viscoso amarelado, translúcido
-      { cor: '#cfad6a', rug: 0.3, verniz: 0.45, opac: 0.86 },  // perdendo o solvente
-      { cor: '#c8aa72', rug: 0.55, verniz: 0.1, opac: 0.88 },  // seco ao toque: âmbar, sem brilho de molhado
+      { cor: '#cf9c3e', rug: 0.04, verniz: 1, opac: 0.9 },     // líquido viscoso amarelado, translúcido, cor de mel
+      { cor: '#cba04c', rug: 0.3, verniz: 0.45, opac: 0.9 },   // perdendo o solvente
+      { cor: '#c6a25c', rug: 0.55, verniz: 0.1, opac: 0.9 },   // seco ao toque: âmbar, sem brilho de molhado
     ],
     relevo: { tipo: 'liso', forca: 0.14 },
     borda: 0.12,
@@ -38,6 +39,23 @@ export const MATERIA = {
     comoCura: 'Adesivo de contato à base de policloropreno e solventes orgânicos: aplicado nas duas partes, seca de 5 a 10 minutos antes de unir.',
     cura: [['10 min', 'secagem da demão na fita de borda'], ['60 min', 'tempo em aberto'], ['24 h', 'para acabamento ou esforço']],
     fonte: { nome: 'Ficha técnica Cascola Extra Sem Toluol', url: caminhoFicha(FICHAS['contato-extraforte']) },
+  },
+  // Cola de Contato Tradicional (ficha "Cascola Tradicional Sem Toluol"): líquido viscoso amarelado,
+  // livre de grumos. Espalhada com a espátula dentada, brilha molhada; seca ao toque, fica acetinada.
+  'contato-tradicional': {
+    estados: [
+      { cor: '#c08a34', rug: 0.04, verniz: 1, opac: 0.82 },    // líquido viscoso amarelado, cor de mel (como no galão)
+      { cor: '#c49448', rug: 0.3, verniz: 0.45, opac: 0.85 },  // perdendo o solvente
+      { cor: '#c6a062', rug: 0.55, verniz: 0.1, opac: 0.88 },  // seca ao toque: pronta para unir
+    ],
+    relevo: { tipo: 'liso', forca: 0.14 },
+    borda: 0.12,
+    // seca: brilho acetinado uniforme (nas fichas de adesivos de contato, a camada seca na medida certa
+    // fica brilhante por igual; mancha fosca é sinal de cola de menos)
+    filme: { escurece: 0.72, tinta: 0.86, opacMolhado: 1, opacSeco: 0.9, seco: { rug: 0.36, verniz: 0.3 } },
+    comoCura: 'Adesivo de contato à base de policloropreno e solventes orgânicos: aplicado nas duas partes, seca de 5 a 10 minutos antes de unir; depois de seco, as peças ainda podem ser unidas por até 90 minutos.',
+    cura: [['20–30 min', 'segunda demão em material poroso, como o MDF'], ['5–10 min', 'secagem antes de unir'], ['90 min', 'tempo em aberto após a secagem']],
+    fonte: { nome: 'Ficha técnica Cascola Tradicional Sem Toluol', url: caminhoFicha(FICHAS['contato-tradicional']) },
   },
   // Cola Madeira (PVAc em dispersão aquosa): sai amarela e o filme seco continua amarelado.
   // A cor fresca é um pouco mais saturada que a amostra da placa (#fbe88b): com a luz forte, o
@@ -54,6 +72,21 @@ export const MATERIA = {
     comoCura: 'Adesivo PVAc em dispersão aquosa: junte as partes em até 5 minutos e mantenha prensado até a secagem completa.',
     cura: [['até 5 min', 'entre montar e prensar'], ['prensado', 'até a secagem completa'], ['24 h', 'antes de esforço mecânico']],
     fonte: { nome: 'Ficha técnica Cascola Cascorez Cola Madeira', url: caminhoFicha(FICHAS['cola-madeira']) },
+  },
+  // Cascorez Extraforte (ficha "Cascola Cascorez Extra", PVAc em dispersão aquosa): sai da embalagem
+  // branca e viscosa e "seca transparente". A opacidade cai na secagem.
+  'pva-extraforte': {
+    estados: [
+      { cor: '#f7f6f1', rug: 0.08, verniz: 1, opac: 0.97 },    // líquido branco, viscoso
+      { cor: '#f1f3ee', rug: 0.1, verniz: 1, opac: 0.66 },     // secando: leitosa
+      { cor: '#eaf0ec', rug: 0.12, verniz: 0.9, opac: 0.2 },   // seca: filme transparente
+    ],
+    relevo: { tipo: 'liso', forca: 0.12 },
+    borda: 0.18,
+    filme: { escurece: 0.92, tinta: 0.78, opacMolhado: 0.9, opacSeco: 0.2, relevo: 0.3 },
+    comoCura: 'Adesivo PVAc em dispersão aquosa: sai branco e seca transparente. Junte as partes logo e mantenha sob pressão até a secagem completa.',
+    cura: [['até 5 min', 'entre montar e prensar'], ['prensado', 'até a secagem completa'], ['seca', 'filme transparente']],
+    fonte: { nome: 'Ficha técnica Cascola Cascorez Extra', url: caminhoFicha(FICHAS['pva-extraforte']) },
   },
   // PL600: pasta bege e homogênea (ficha). Curada, a amostra da placa Henkel mede #c0b398.
   pl600: {
@@ -93,7 +126,7 @@ export const MATERIA = {
       { cor: '#ebe8e0', rug: 0.72, verniz: 0.04 },   // curado: branco fosco
     ],
     relevo: { tipo: 'estria', forca: 0.5 },
-    borda: 0.05,
+    borda: -0.22,
     comoCura: 'Adesivo de montagem à base de resina acrílica e água: dá para ajustar a peça por até 10 minutos; depois ele começa a endurecer.',
     cura: [['10 min', 'tempo máximo para ajustar'], ['24 h', 'resistência de 50 a 70 kgf/cm²'], ['24–72 h', 'cura total']],
     fonte: { nome: 'Ficha técnica Não Mais Pregos', url: caminhoFicha(FICHAS['nao-mais-pregos']) },
@@ -107,7 +140,7 @@ export const MATERIA = {
       { cor: '#efeeea', rug: 0.78, verniz: 0.02 },   // curado: branco fosco
     ],
     relevo: { tipo: 'liso', forca: 0.18 },
-    borda: 0.08,
+    borda: -0.22,
     comoCura: 'Selante acrílico à base d\'água: forma película em 20 a 25 minutos; depois de curado, fica flexível e aceita pintura.',
     cura: [['20–25 min', 'forma a película'], ['2,5 mm a cada 24 h', 'cura em superfícies porosas'], ['24–72 h', 'cura total']],
     fonte: { nome: 'Ficha técnica Cascola Acabamentos', url: caminhoFicha(FICHAS['acabamentos']) },
@@ -120,7 +153,7 @@ export const MATERIA = {
       { cor: '#efeeea', rug: 0.78, verniz: 0.02 },
     ],
     relevo: { tipo: 'liso', forca: 0.18 },
-    borda: 0.08,
+    borda: -0.22,
     comoCura: 'Selante acrílico à base d\'água: forma película em 20 a 25 minutos; depois de curado, fica flexível e aceita pintura.',
     cura: [['20–25 min', 'forma a película'], ['2,5 mm a cada 24 h', 'cura em superfícies porosas'], ['24–72 h', 'cura total']],
     fonte: { nome: 'Ficha técnica Cascola Portas & Janelas', url: caminhoFicha(FICHAS['portas-janelas']) },
@@ -154,7 +187,7 @@ export function criarMateria(id, { sobre = null, ...extra } = {}) {
     e = [
       { cor: camada(f.escurece, f.tinta, cola), rug: 0.05, verniz: 1, opac: f.opacMolhado },
       { cor: camada((f.escurece + 1) / 2, f.tinta, cola), rug: 0.4, verniz: 0.35, opac: (f.opacMolhado + f.opacSeco) / 2 },
-      { cor: camada(0.97, f.tinta * 0.8, seca), rug: 0.62, verniz: 0.06, opac: f.opacSeco },
+      { cor: camada(0.97, f.tinta * 0.8, seca), rug: f.seco?.rug ?? 0.62, verniz: f.seco?.verniz ?? 0.06, opac: f.opacSeco },
     ];
   }
   const temOpac = e.some((s) => s.opac != null && s.opac < 1);
@@ -201,6 +234,7 @@ function bordaTranslucida(mat, forca, gel) {
 //   'estria'  estrias do bico ao longo do cordão (eixo u), com microbolhas
 //   'pasta'   massa amassada
 //   'pincel'  riscos das cerdas ao longo de u (camada espalhada)
+//   'pente'   sulcos paralelos da espátula dentada ao longo de v (camada espalhada com espátula)
 // Microbolhas: covinhas circulares rasas (raio de 0,3 a 1,4 mm com o ladrilho de 5 cm), sorteadas com
 // semente fixa. O mapa de rugosidade
 // (canal verde, como o three.js lê) varia de 0,78 a 1: o fundo das covinhas e os vales ficam mais
@@ -239,6 +273,18 @@ function campo(tipo) {
   if (tipo === 'grao') { camada(6, 6, 1); camada(16, 16, 0.6); camada(2, 2, 0.35); }
   else if (tipo === 'liso') { camada(80, 36, 1); camada(32, 14, 0.4); camada(6, 6, 0.04); bolhas(14, 3, 7, 0.5); bolhas(30, 1.5, 3, 0.3); }
   else if (tipo === 'estria') { camada(256, 22, 1.4); camada(128, 10, 0.7); camada(18, 256, 0.35); camada(4, 4, 0.05); bolhas(10, 3, 6, 0.5); bolhas(20, 1.5, 3, 0.3); }
+  else if (tipo === 'pente') {
+    // sulcos da espátula dentada: com o ladrilho de 5 cm, 10 cordõezinhos de 5 mm (dente de 2,5 mm e
+    // vão de 2,5 mm) ao longo de v, levemente tortos e com a crista já arredondada pelo nivelamento
+    // desvio dos sulcos ao longo de v: soma de senos que fecha no ladrilho (sem emenda na repetição)
+    const fases = [rnd(), rnd(), rnd()].map((v) => v * 6.283);
+    const ondas = Float32Array.from({ length: N }, (_, y) => { const a = (y / N) * 6.283; return 0.6 * Math.sin(a + fases[0]) + 0.3 * Math.sin(3 * a + fases[1]) + 0.15 * Math.sin(7 * a + fases[2]); });
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const f = ((x + ondas[y] * 2.2) / (N / 10)) % 1;
+      alt[y * N + x] += 1.6 * Math.pow(0.5 + 0.5 * Math.cos(f * 2 * Math.PI), 1.4);
+    }
+    camada(256, 30, 0.25); camada(6, 6, 0.04); bolhas(8, 1.5, 3, 0.25);
+  }
   else if (tipo === 'pasta') { camada(44, 44, 1.6); camada(18, 18, 0.9); camada(6, 6, 0.35); bolhas(16, 3, 7, 0.55); }
   else { camada(128, 4.4, 1.4); camada(256, 10, 0.9); camada(40, 3, 0.5); camada(3, 3, 0.06); }   // 'pincel'
   return (feitos[tipo] = { N, alt, covas });

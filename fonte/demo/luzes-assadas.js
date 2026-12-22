@@ -10,5 +10,10 @@ export const LUZES_ASSADAS = {
     "arquivo": "modelos/comodos/sala_luz.webp",
     "escala": 2.92181,
     "largura": 1024
+  },
+  "cozinha": {
+    "arquivo": "modelos/comodos/cozinha_luz.webp",
+    "escala": 3.33326,
+    "largura": 1024
   }
 };

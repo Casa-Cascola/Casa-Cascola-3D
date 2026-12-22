@@ -10,11 +10,12 @@
 //   pinos.js     gotas laranja dos cômodos
 //   cena.js      cena 3D: luz, câmera e desenho
 //   modelo.js    carregamento do Casa.glb e ajustes de exportação
-//   interior.js  entrar e sair do banheiro (cômodo por dentro, barreira da câmera)
-//   demo/        demonstrações de aplicação (vedação do vaso e do box)
+//   interior.js  entrar e sair dos cômodos (cômodo por dentro, barreira da câmera)
+//   espelho.js   reflexo do espelho do banheiro
+//   demo/        demonstrações de aplicação dos produtos
 
-import { VISAO_GERAL } from './dados.js';
-import { $, $$, estado, comodoPorId, reduzMovimento, rolagem } from './util.js';
+import { VISAO_GERAL, PALMEIRA, OBJETOS } from './dados.js';
+import { $, $$, estado, comodoPorId, produtoPorId, reduzMovimento, rolagem } from './util.js';
 import { montarMenu, abrirMenu, mostrarTodos, mostrarComodo, mostrarProduto, filtrar } from './menu.js';
 import { montarDetalhes, mostrarDetalhes } from './detalhes.js';
 import { camadaPinos, atualizarPinos } from './pinos.js';
@@ -45,6 +46,7 @@ function menu(sim) {
   abrirMenu(sim);
   if (sim) entrarNaCasa();
   cena?.redesenhar();
+  cena?.acomodar();   // no celular, a casa se ajusta ao espaço que o menu deixa livre
 }
 
 // "Ver a casa 3D": tira o título da frente e libera girar e aproximar
@@ -110,10 +112,35 @@ function voltarParaAbertura() {
 
 const subir = () => window.scrollTo({ top: 0, behavior: rolagem() });
 
+// Vista geral girada em volta da casa até um lado em que as gotas dos cômodos `ids` aparecem. A gota
+// de um cômodo só aparece com a câmera do lado da parede dele (campo `normal` em dados.js): a da
+// cozinha fica na lateral esquerda e a da lavanderia, nos fundos. Testa giros de 15 em 15 graus e
+// escolhe o que mostra mais gotas; no empate, o menor giro a partir da vista geral. Os cômodos em
+// `comDemo` (em que já dá para ver a aplicação) contam em dobro.
+function vistaDosComodos(ids, comDemo = []) {
+  const { camera, alvo } = VISAO_GERAL;
+  const x = camera[0] - alvo[0], z = camera[2] - alvo[2], comodos = ids.map((i) => comodoPorId[i]).filter((c) => c?.normal);
+  // na tela compacta a câmera pode ficar mais perto que a da vista geral: a conta usa a menor distância
+  const perto = 20 / Math.hypot(x, z);
+  let melhor = null;
+  for (let g = 0; g <= 180; g += 15) for (const s of g ? [1, -1] : [1]) {
+    const a = (s * g * Math.PI) / 180, dx = x * Math.cos(a) + z * Math.sin(a), dz = z * Math.cos(a) - x * Math.sin(a);
+    const vistas = comodos.reduce((soma, { id, pino: p, normal: n }) => {
+      const vx = alvo[0] + dx * perto - p[0], vz = alvo[2] + dz * perto - p[2], d = Math.hypot(vx, vz);
+      // distância da palmeira até a linha entre a gota e a câmera (só conta quando ela está entre as duas)
+      const ax = PALMEIRA.x - p[0], az = PALMEIRA.z - p[2], frente = (ax * vx + az * vz) / d;
+      if (frente > 0 && frente < d && Math.abs(ax * vz - az * vx) / d < PALMEIRA.raio) return soma;
+      return (n[0] * vx + n[2] * vz) / d > 0.32 ? soma + (comDemo.includes(id) ? 2 : 1) : soma;
+    }, 0);
+    if (!melhor || vistas > melhor.vistas) melhor = { vistas, camera: [alvo[0] + dx, camera[1], alvo[2] + dz] };
+  }
+  return melhor ? { ...VISAO_GERAL, camera: melhor.camera } : VISAO_GERAL;
+}
+
 // "Ver cômodos" (no cartão do produto): o menu continua aberto e passa para a vista do produto,
 // com os objetos que recebem o produto; estado.produto faz o pinos.js destacar as gotas dos
-// cômodos do produto e apagar as outras. A câmera vai para a vista geral, onde todas as gotas
-// aparecem.
+// cômodos do produto e apagar as outras. A câmera mostra a casa inteira pelo lado em que as gotas
+// destacadas aparecem.
 function comodosDoProduto(id) {
   entrarNaCasa();
   estado.comodo = null;
@@ -121,7 +148,7 @@ function comodosDoProduto(id) {
   mostrarProduto(id);
   atualizarPinos();
   menu(true);
-  if (cena) sair(VISAO_GERAL);
+  if (cena) sair(vistaDosComodos(produtoPorId[id].comodos, OBJETOS.filter((o) => o.produto === id && o.demo).map((o) => o.comodo)));
 }
 
 // "Todos os produtos" na vista do produto: volta à lista de produtos e tira o destaque das gotas.

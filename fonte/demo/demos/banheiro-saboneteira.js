@@ -25,11 +25,12 @@ export default demoDeFixacao({
   tomadas: {
     geral: { camera: [4.08, 4.32, -3.25], alvo: [4.42, 4.14, -3.66] },
     perto: { camera: [4.18, 4.24, -3.32], alvo: [4.43, 4.13, -3.68] },
-    fora: { camera: [4.15, 4.30, -3.05], alvo: [4.43, 4.14, -3.50] },
-    // verso: um pouco mais afastada e mais alta, para a pistola (com o cabo para baixo) caber inteira
-    verso: { camera: [4.14, 4.22, -3.00], alvo: [4.42, 4.22, -3.55] },
+    fora: { camera: [4.17, 4.30, -3.10], alvo: [4.43, 4.14, -3.52] },
+    // verso: a 55 cm do verso, com a peça na metade de baixo do quadro: a pistola chega por cima
+    verso: { camera: [4.20, 4.24, -3.14], alvo: [4.43, 4.18, -3.62] },
   },
-  luz: { pos: [4.10, 4.95, -3.10], alvo: [4.43, 4.11, -3.70], forca: 5 },
+  area: 'direita',                                       // a peça usa a altura toda da tela, ao lado do painel
+  luz: { pos: [4.10, 4.95, -3.10], alvo: [4.43, 4.11, -3.70], forca: 3.2, exposicao: 0.94 },
   textos: {
     porque: [
       ['A saboneteira é fixada direto no azulejo do box, sem furar o revestimento.'],

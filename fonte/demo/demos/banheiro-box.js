@@ -3,23 +3,23 @@
 // doméstico, fita crepe opcional (tirar antes da película), cordão contínuo com o bico em 45°, alisar
 // com água e detergente neutro. (A versão com o silicone velho e mofado está em demos/com-problema/.)
 import * as THREE from 'three';
-import { Caminho, criarCordao, perfilRedondo, perfilCantoAlto, perfilFita, deslocar, faixaDaJunta } from '../cordao.js';
-import { pistola, espatulaAcabamento, pano, seguirCaminho, seguirCantoEspatula, rolinhoFita, pontaPuxada, materialFita, orientar, fundoNaDirecao } from '../pecas.js';
+import { Caminho, criarCordao, perfilRedondo, perfilCantoAlto, perfilFita, deslocar, faixaDaJunta, sombraDoCordao } from '../cordao.js';
+import { pistola, espatulaAcabamento, sobraDaEspatula, pano, seguirCaminho, seguirCantoEspatula, rolinhoFita, pontaPuxada, materialFita, orientar, fundoNaDirecao } from '../pecas.js';
 import { reto, limita, mistura } from '../motor.js';
 
 // A junta: canto entre a face do perfil (x = 3,898, olhando para o banheiro) e a parede (z = -3,85).
 // Vai de cima (embaixo do trilho de cima) até embaixo (em cima do trilho de baixo).
 const XJ = 3.898, ZJ = -3.85, Y0 = 3.184, Y1 = 5.096;
 const FITA_PAREDE = 0.0225, FITA_PERFIL = 0.019;
-const OLHO = [3.72, 4.58, -2.70];                    // ponto fixo da câmera na aplicação
+const OLHO = [3.62, 4.34, -3.02];                    // ponto fixo da câmera na aplicação
 
 export default {
   id: 'banheiro-box', produto: 'silicone-banheiro-cozinha', comodo: 'banheiro',
   titulo: 'Box',
-  // Na aplicação a câmera fica parada num ponto só (OLHO): no vão entre o gabinete e o box, na altura
-  // dos olhos, a 1,25 m da junta, olhando a parede de frente (a ferramenta, que se inclina para o lado
-  // da bancada, não tampa o bico). As tomadas alto, meio, baixo e cura têm a mesma posição e só mudam
-  // o alvo: a cena só gira a câmera no lugar (cena.js, voo de "cabeça"), como quem baixa a cabeça para
+  area: 'direita',                                    // junta em pé: a imagem vai para a coluna ao lado do painel
+  // Na aplicação a câmera fica parada num ponto só (OLHO): entre o gabinete e o box, a 85 cm da junta,
+  // onde dá para ver o cordão. As tomadas alto, meio, baixo e cura têm a mesma posição e só mudam o
+  // alvo: a cena só gira a câmera no lugar (cena.js, voo de "cabeça"), como quem baixa a cabeça para
   // acompanhar a aplicação. A pessoa ainda pode girar a câmera em volta (360°).
   tomadas: {
     // de longe, da porta: o box inteiro e a junta de cima a baixo
@@ -29,9 +29,10 @@ export default {
     baixo: { camera: OLHO, alvo: [3.875, 3.40, -3.82] },
     cura: { camera: OLHO, alvo: [3.888, 4.12, -3.842] },
   },
-  // luz de trabalho rasante, do lado da bancada: a parede quase não recebe, a face do perfil e o filete
-  // recebem. Assim o silicone branco aparece contra a parede branca (com luz de frente, some).
-  luz: { pos: [3.02, 4.62, -3.70], alvo: [3.89, 4.15, -3.845], forca: 9 },
+  // luz de trabalho rasante, do lado da bancada: a parede quase não recebe; a face do perfil e o filete
+  // recebem. Com a exposição menor (parede, mármore e silicone são brancos), o filete aparece mais claro
+  // que a parede, com a sombra dele dos dois lados
+  luz: { pos: [3.02, 4.62, -3.64], alvo: [3.89, 4.12, -3.845], forca: 8, angulo: 0.9, exposicao: 0.74 },
 
   montar(ctx) {
     const { r, raiz } = ctx;
@@ -55,9 +56,11 @@ export default {
 
     // ---- o silicone novo: como sai do bico, e depois de alisado (filete côncavo no canto)
     const sil = ctx.materia('silicone-banheiro-cozinha');
-    const fresco = criarCordao(junta, deslocar(perfilRedondo(0.0078, 0.0056), 0.003), sil.mat, { pontas: 'cupula', variacao: 0.05, ondula: 0.05, semente: 6 });
-    const alisado = criarCordao(junta, perfilCantoAlto(0.0072, 0.0068), sil.mat, { pontas: 'cupula' });
-    raiz.add(fresco, alisado);
+    const fresco = criarCordao(junta, deslocar(perfilRedondo(0.0086, 0.0062, 12), 0.0033), sil.mat, { passo: 0.0016, pontas: 'cupula', variacao: 0.06, ondula: 0.018, semente: 6 });
+    const alisado = criarCordao(junta, perfilCantoAlto(0.0074, 0.007, 10), sil.mat, { pontas: 'corte' });
+    // sombra de contato na parede e no perfil: mais larga no cordão fresco, estreita no filete alisado
+    const sombraFresco = sombraDoCordao(junta, { lado: 0.016, alto: 0.0125 }), sombraAlisado = sombraDoCordao(junta, { lado: 0.0125, alto: 0.0118, miolo: 0.59 });
+    raiz.add(fresco, alisado, sombraFresco, sombraAlisado);
 
     // ---- ferramentas. O trilho de cima fica bem em cima da junta: perto dele elas trabalham deitadas
     // (passam por baixo do trilho); perto da bancada, quase de pé (não batem no gabinete).
@@ -65,7 +68,7 @@ export default {
     const Y1F = 5.084, Y0F = 3.19;
     const caminhoFerramenta = new Caminho([[XJ, Y1F, ZJ], [XJ, Y0F, ZJ]], { normal: [0, 0, 1] });
     const noCordao = (sf) => (Y1 - mistura(Y1F, Y0F, sf)) / (Y1 - Y0);
-    const trapo = pano('#f2efe4', 0.026, { quina: true });
+    const trapo = pano('#d9a021', 0.026, { quina: true });              // flanela amarela: aparece contra a parede clara
     const arma = pistola('silicone-banheiro-cozinha');
     const alisa = espatulaAcabamento();
     const rolo = rolinhoFita(FITA_PAREDE), ponta = pontaPuxada(FITA_PAREDE);
@@ -78,6 +81,7 @@ export default {
     };
     // espátula de acabamento: o canto de raio 6 mm na junta e as arestas deitadas na parede e no perfil
     seguirCantoEspatula(r, 'alisa', alisa, caminhoFerramenta, { inclina: (sf) => deitada(sf, 0.25, 0.5), repouso: { recua: 0.22 }, saida: { recua: 0.3 } });
+    sobraDaEspatula(alisa, sil.mat);
     // pano de pé sobre a dobra, encostado no canto pela bissetriz: a dobra fica a 0,3 mm da parede e
     // do perfil (afastamentos achados pela malha do pano, nas duas direções)
     const quatPano = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
@@ -190,8 +194,9 @@ const g = THREE.MathUtils.degToRad(
       // cordão novo atrás do bico (no alto, o primeiro trecho embaixo do trilho já sai junto) e alisado atrás da espátula
       const sg = v('pistola.s'), s = sg > 0 ? (sg >= 1 ? 1 : noCordao(sg)) : 0;
       const sa = v('alisa.s'), a = sa > 0 ? (sa >= 1 ? 1 : noCordao(sa)) : 0;
-      fresco.userData.mostrar(a, s);
-      alisado.userData.mostrar(0, a);
+      fresco.userData.mostrar(a, s); sombraFresco.userData.mostrar(a, s);
+      alisado.userData.mostrar(0, a); sombraAlisado.userData.mostrar(0, a, 0.26);
+      alisa.userData.sobra(limita(sa * 2.5));
       sil.estado(v('cura'));
       arma.userData.apertar(sg);
     });

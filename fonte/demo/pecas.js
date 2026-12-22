@@ -142,6 +142,22 @@ export function espatulaAcabamento() {
   return sombras(g);
 }
 
+// O excesso que a espátula recolhe quando alisa a junta: um rolinho de selante na frente do canto de
+// trabalho (-Z do modelo: o lado para onde ela anda), preso na ferramenta. Ele cresce conforme ela
+// anda e vai embora com ela. Chamar depois de calcular os apoios da espátula (fundoNaDirecao).
+//   userData.sobra(k)   0 nada; 1 rolinho cheio
+export function sobraDaEspatula(espatula, material) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), material);
+  m.name = 'SobraNaEspatula'; m.castShadow = true;
+  m.position.set(0, 0.0016, -0.0046);
+  espatula.add(m);
+  espatula.userData.sobra = (k) => {
+    m.visible = k > 0.01;
+    m.scale.set(0.0042 + 0.0022 * k, 0.0026 + 0.0016 * k, 0.0028 + 0.0018 * k);
+  };
+  espatula.userData.sobra(0);
+}
+
 // ---------------------------------------------------------------- nível de bolha do Blender
 // Nível de alumínio de 40 cm (nivel.blend -> modelos/ferramentas/nivel.glb): perfil de 49 x 20 mm e
 // três visores, o horizontal no meio, o vertical a 14 cm do meio e o de 45° a 14 cm do outro lado.
@@ -257,6 +273,7 @@ export function pincelCascola(escala = 1) {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
     if (!/Cerdas/.test(o.name)) return;
+    o.morphTargetInfluences?.fill(0);             // as formas do .blend (dobrar, abrir) ficam desligadas: quem dobra é o shader
     o.material = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
       const c = m.clone();
       c.side = THREE.DoubleSide;
@@ -526,15 +543,34 @@ const ARQUIVO_FITA = 'modelos/ferramentas/fita_crepe.glb';
 const ARQUIVO_ROLETE = 'modelos/ferramentas/rolete.glb';
 const ARQUIVO_LIXA = 'modelos/ferramentas/folha_lixa.glb';
 const ARQUIVO_BISNAGA = 'modelos/ferramentas/bisnaga_extraforte.glb';
+// ferramentas da cozinha (Ferramentas_Cozinha.blend -> espatula_dentada.glb, sarrafo_pinus.glb e galao_tradicional.glb)
+const ARQUIVO_ESPATULA_DENTADA = 'modelos/ferramentas/espatula_dentada.glb';
+const ARQUIVO_SARRAFO = 'modelos/ferramentas/sarrafo_pinus.glb';
+const ARQUIVO_GALAO = 'modelos/ferramentas/galao_tradicional.glb';
+// peças que as demonstrações acrescentam nos cômodos (Pecas_Demonstracoes.blend -> pecas_demos.glb)
+const ARQUIVO_PECAS = 'modelos/ferramentas/pecas_demos.glb';
 const maos = {};                                  // arquivo -> cena carregada
 let carregandoMaos = null;
 function carregarMaos(carregar) {
-  carregandoMaos ||= Promise.all([ARQUIVO_PANO, ARQUIVO_FITA, ARQUIVO_ROLETE, ARQUIVO_LIXA, ARQUIVO_BISNAGA].map((arq) =>
+  carregandoMaos ||= Promise.all([ARQUIVO_PANO, ARQUIVO_FITA, ARQUIVO_ROLETE, ARQUIVO_LIXA, ARQUIVO_BISNAGA,
+    ARQUIVO_ESPATULA_DENTADA, ARQUIVO_SARRAFO, ARQUIVO_GALAO, ARQUIVO_PECAS].map((arq) =>
     carregar(arq).then((m) => (maos[arq] = m), (e) => { console.warn('Não carregou ' + arq + '.', e); return null; })));
   return carregandoMaos;
 }
 // cópia do modelo do arquivo, ou null se ele não carregou
 const copia = (arq) => (maos[arq] ? maos[arq].clone(true) : null);
+
+// Cópia de uma peça de pecas_demos.glb pelo nome do nó (Moldura, Lamina_Folha, Verso_Rodape...),
+// na origem e sem giro. Sem o arquivo, um grupo vazio: a demonstração continua sem a peça.
+export function pecaDasDemos(nome) {
+  const no = maos[ARQUIVO_PECAS]?.getObjectByName(nome);
+  if (!no) { console.warn('Falta a peça ' + nome + ' em ' + ARQUIVO_PECAS + '.'); return new THREE.Group(); }
+  const c = no.clone(true);
+  c.position.set(0, 0, 0); c.quaternion.identity();
+  return sombras(c);
+}
+// Todas as malhas de um objeto do Blender (uma peça com dois materiais chega como um grupo de malhas).
+export function malhasDe(obj) { const l = []; obj.traverse((o) => { if (o.isMesh) l.push(o); }); return l; }
 
 // Pano de microfibra de 30 x 30 cm (88% poliéster, 12% poliamida) dobrado em 16: um bloco de
 // 7,5 x 7,5 cm e 14 mm de altura, com as dobras do lado +X e as bordas soltas do lado -X.
@@ -574,6 +610,38 @@ export function bisnagaExtraforte() {
   const m = copia(ARQUIVO_BISNAGA);
   if (!m) return embalagem('contato-extraforte', 0.105, { achatar: true });
   const g = new THREE.Group(); g.add(m);
+  return sombras(g);
+}
+
+// Espátula de aço dentada com cabo de madeira, para cola de contato (dentes triangulares de 2,5 mm
+// de passo e 1,8 mm de altura, lâmina de 12 cm e 0,7 mm). A linha dos dentes fica no eixo X, com o
+// meio dela na origem; a lâmina fica no plano XY (espessura em Z) e o cabo sobe em +Y.
+export const ESPATULA_DENTADA = { largura: 0.12 };
+export function espatulaDentada() {
+  const g = new THREE.Group(), m = copia(ARQUIVO_ESPATULA_DENTADA);
+  if (m) g.add(m);
+  return sombras(g);
+}
+
+// Sarrafo de pinus aplainado de 60 x 2 x 1 cm (espaçador). Meio da face de baixo na origem,
+// comprimento em X, largura em Z, altura (1 cm) em +Y.
+export const SARRAFO = { comprimento: 0.6, largura: 0.02, altura: 0.01 };
+export function sarrafoPinus() {
+  const g = new THREE.Group(), m = copia(ARQUIVO_SARRAFO);
+  if (m) g.add(m);
+  return sombras(g);
+}
+
+// Galão de 2,8 kg (3,3 L) da Cola de Contato Tradicional: 15,5 cm de diâmetro e 18,5 cm de altura,
+// com a foto oficial como rótulo (frente para +Z), alça de arame e tampa de pressão. O centro do
+// fundo fica na origem. userData.tampa: a tampa (filha do galão), para a demonstração tirar.
+// Sem o arquivo, a embalagem feita em código com o mesmo rótulo.
+export const GALAO = { raio: 0.0775, altura: 0.185, nivelCola: 0.155 };
+export function galaoTradicional() {
+  const m = copia(ARQUIVO_GALAO);
+  if (!m) { const e = embalagem('contato-tradicional', GALAO.altura); e.userData.tampa = new THREE.Object3D(); return e; }
+  const g = new THREE.Group(); g.add(m);
+  g.userData.tampa = m.getObjectByName('Galao_Tampa') || new THREE.Object3D();
   return sombras(g);
 }
 
@@ -747,14 +815,13 @@ export function rolinhoFita(largura = 0.018) {
   return sombras(g);
 }
 
-// Pontinha da fita que está sendo puxada: um pedaço curvado, levantado da superfície.
-// Mesma convenção do rolo: encosta na origem, sobe em +Y, largura em X.
-export function pontaPuxada(largura = 0.025, raio = 0.009) {
-  const geo = new THREE.CylinderGeometry(raio, raio, largura, 16, 1, true, 0, Math.PI * 1.25);
-  geo.rotateZ(Math.PI / 2);
-  geo.translate(0, raio, 0);
-  const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: crepe(), color: '#f2e6bf', roughness: 0.9, side: THREE.DoubleSide }));
-  return sombras(o);
+// Pontinha da fita que está sendo puxada: um pedaço de crepe enrolado para trás (FitaPuxada, do Blender).
+// Mesma convenção do rolo: encosta na origem, sobe em +Y, largura em X (25 mm no modelo).
+export function pontaPuxada(largura = 0.025) {
+  const g = new THREE.Group(), m = pecaDasDemos('FitaPuxada');
+  m.scale.x = largura / 0.025;
+  g.add(m);
+  return g;
 }
 
 // ---------------------------------------------------------------- trincha, rolete, sargento e lixa
